@@ -5,6 +5,35 @@ from datetime import datetime, timezone
 
 TARGET_DOMAINS = ("claude.ai", "anthropic.com")
 
+# PoC: 하드코딩된 마스킹 타겟. 실제 트래픽은 JSON 인코딩에 따라
+# 한글이 그대로 오거나(application/json; charset=utf-8) JSON 유니코드
+# 이스케이프 형태(\uXXXX)로 올 수 있어 두 형태 모두 매칭한다.
+MASK_TARGETS = (
+    "안녕하세요",
+    "\\uc548\\ub155\\ud558\\uc138\\uc694",
+)
+MASK_PLACEHOLDER = "***MASKED***"
+
+
+def apply_masking(raw: bytes) -> tuple[bytes, list[str]]:
+    if not raw:
+        return raw, []
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw, []
+
+    matched: list[str] = []
+    new_text = text
+    for target in MASK_TARGETS:
+        if target in new_text:
+            matched.append(target)
+            new_text = new_text.replace(target, MASK_PLACEHOLDER)
+
+    if not matched:
+        return raw, []
+    return new_text.encode("utf-8"), matched
+
 
 def is_target_host(host: str) -> bool:
     if not host:
@@ -42,12 +71,23 @@ class LoggingAddon:
             return
 
         timestamp = datetime.now(timezone.utc).isoformat()
-        body_bytes = req.raw_content or b""
+        original_body = req.raw_content or b""
+        masked_body, matched = apply_masking(original_body)
+
+        if matched:
+            req.set_content(masked_body)
+            body_bytes = masked_body
+            mask_line = f"*** MASKED targets: {matched} → '{MASK_PLACEHOLDER}' ***"
+        else:
+            body_bytes = original_body
+            mask_line = "(no masking applied)"
+
         sep = "=" * 80
         _emit(
             f"\n{sep}\n"
             f"[guardrail] {timestamp} REQUEST\n"
             f"  {req.method} {req.scheme}://{req.host}{req.path}\n"
+            f"  {mask_line}\n"
             f"-- headers ({len(req.headers)}) --\n"
             f"{_format_headers(req.headers)}\n"
             f"-- body ({len(body_bytes)} bytes) --\n"
