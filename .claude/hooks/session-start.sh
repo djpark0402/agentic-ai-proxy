@@ -18,23 +18,50 @@ INPUT=$(cat)
 CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
 cd "${CWD:-$(git rev-parse --show-toplevel 2>/dev/null)}" || exit 0
 
-# feat/pr-develop 브랜치가 없으면 develop에서 생성
+# feat/pr-develop 브랜치가 없으면 부트스트랩
+#   · develop이 없으면 main/master에서 develop 먼저 생성 (최초 1회 self-healing)
+#   · develop에서 feat/pr-develop 생성
 if ! git rev-parse --verify feat/pr-develop >/dev/null 2>&1; then
-  if git rev-parse --verify develop >/dev/null 2>&1; then
-    git checkout develop >/dev/null 2>&1
-    git checkout -b feat/pr-develop >/dev/null 2>&1
-    jq -n '{
-      "systemMessage": "feat/pr-develop 브랜치 생성 완료 (from develop). 세션 브랜치는 실제 Edit/Write 시 자동 생성됩니다.",
-      "hookSpecificOutput": {
-        "hookEventName": "SessionStart",
-        "additionalContext": "현재 브랜치: feat/pr-develop. 세션 브랜치(feat/new-prompt-*)는 Edit/Write가 필요한 순간 PreToolUse 훅이 자동 생성합니다. 브랜치 생성·체크는 수동으로 하지 마세요."
-      }
-    }'
-    exit 0
-  else
-    echo "develop 브랜치가 없습니다. 먼저 develop 브랜치를 생성하세요." >&2
+  BOOTSTRAPPED_DEVELOP=""
+  if ! git rev-parse --verify develop >/dev/null 2>&1; then
+    BASE=""
+    for candidate in main master; do
+      if git rev-parse --verify "$candidate" >/dev/null 2>&1; then
+        BASE="$candidate"
+        break
+      fi
+    done
+    if [ -z "$BASE" ]; then
+      echo "main/master 브랜치를 찾을 수 없어 develop을 부트스트랩할 수 없습니다." >&2
+      exit 2
+    fi
+    git checkout "$BASE" >/dev/null 2>&1
+    if ! git checkout -b develop >/dev/null 2>&1; then
+      echo "develop 브랜치 생성 실패 (base=$BASE)." >&2
+      exit 2
+    fi
+    BOOTSTRAPPED_DEVELOP="$BASE"
+  fi
+
+  git checkout develop >/dev/null 2>&1
+  if ! git checkout -b feat/pr-develop >/dev/null 2>&1; then
+    echo "feat/pr-develop 브랜치 생성 실패." >&2
     exit 2
   fi
+
+  if [ -n "$BOOTSTRAPPED_DEVELOP" ]; then
+    MSG="feat/pr-develop 브랜치 생성 완료 (bootstrap: ${BOOTSTRAPPED_DEVELOP} → develop → feat/pr-develop). 세션 브랜치는 실제 Edit/Write 시 자동 생성됩니다."
+  else
+    MSG="feat/pr-develop 브랜치 생성 완료 (from develop). 세션 브랜치는 실제 Edit/Write 시 자동 생성됩니다."
+  fi
+  jq -n --arg msg "$MSG" '{
+    "systemMessage": $msg,
+    "hookSpecificOutput": {
+      "hookEventName": "SessionStart",
+      "additionalContext": "현재 브랜치: feat/pr-develop. 세션 브랜치(feat/new-prompt-*)는 Edit/Write가 필요한 순간 PreToolUse 훅이 자동 생성합니다. 브랜치 생성·체크는 수동으로 하지 마세요."
+    }
+  }'
+  exit 0
 fi
 
 # pr-develop으로 이동만 (세션 브랜치 생성 없음)
