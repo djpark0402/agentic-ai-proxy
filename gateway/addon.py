@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import logging
+import sys
 from datetime import datetime, timezone
 
 TARGET_DOMAINS = ("claude.ai", "anthropic.com")
-MAX_BODY_PREVIEW = 2048
-
-logger = logging.getLogger("guardrail-gateway")
 
 
 def is_target_host(host: str) -> bool:
@@ -19,37 +16,64 @@ def is_target_host(host: str) -> bool:
     )
 
 
-def _format_body_preview(raw: bytes) -> str:
+def _format_headers(headers) -> str:
+    lines = [f"  {name}: {value}" for name, value in headers.items()]
+    return "\n".join(lines) if lines else "  <none>"
+
+
+def _format_body(raw: bytes) -> str:
     if not raw:
         return "<empty>"
     try:
-        text = raw.decode("utf-8", errors="replace")
+        return raw.decode("utf-8", errors="replace")
     except Exception:
         return f"<binary {len(raw)} bytes>"
-    if len(text) > MAX_BODY_PREVIEW:
-        return text[:MAX_BODY_PREVIEW] + f"...<truncated {len(text) - MAX_BODY_PREVIEW} chars>"
-    return text
 
 
-def request(flow) -> None:
-    req = flow.request
-    if not is_target_host(req.host):
-        return
-
-    timestamp = datetime.now(timezone.utc).isoformat()
-    content_type = req.headers.get("content-type", "")
-    body_preview = _format_body_preview(req.raw_content or b"")
-
-    logger.info(
-        "[guardrail] %s %s %s://%s%s content-type=%s\n--- body ---\n%s\n--- end ---",
-        timestamp,
-        req.method,
-        req.scheme,
-        req.host,
-        req.path,
-        content_type,
-        body_preview,
-    )
+def _emit(msg: str) -> None:
+    print(msg, flush=True)
+    sys.stdout.flush()
 
 
-addons = [type("LoggingAddon", (), {"request": staticmethod(request)})()]
+class LoggingAddon:
+    def request(self, flow) -> None:
+        req = flow.request
+        if not is_target_host(req.host):
+            return
+
+        timestamp = datetime.now(timezone.utc).isoformat()
+        body_bytes = req.raw_content or b""
+        sep = "=" * 80
+        _emit(
+            f"\n{sep}\n"
+            f"[guardrail] {timestamp} REQUEST\n"
+            f"  {req.method} {req.scheme}://{req.host}{req.path}\n"
+            f"-- headers ({len(req.headers)}) --\n"
+            f"{_format_headers(req.headers)}\n"
+            f"-- body ({len(body_bytes)} bytes) --\n"
+            f"{_format_body(body_bytes)}\n"
+            f"{sep}"
+        )
+
+    def response(self, flow) -> None:
+        req = flow.request
+        if not is_target_host(req.host):
+            return
+
+        resp = flow.response
+        timestamp = datetime.now(timezone.utc).isoformat()
+        body_bytes = resp.raw_content or b""
+        sep = "-" * 80
+        _emit(
+            f"\n{sep}\n"
+            f"[guardrail] {timestamp} RESPONSE\n"
+            f"  {resp.status_code} {resp.reason}  <-  {req.method} {req.scheme}://{req.host}{req.path}\n"
+            f"-- headers ({len(resp.headers)}) --\n"
+            f"{_format_headers(resp.headers)}\n"
+            f"-- body ({len(body_bytes)} bytes) --\n"
+            f"{_format_body(body_bytes)}\n"
+            f"{sep}"
+        )
+
+
+addons = [LoggingAddon()]
