@@ -79,7 +79,8 @@
       "Bash(.claude/hooks/session-start.sh)",
       "Bash(python *)",
       "Bash(python3 *)",
-      "Bash(grep -E '\\(__pycache__|\\\\.pyc$\\)')"
+      "Bash(grep -E '\\(__pycache__|\\\\.pyc$\\)')",
+      "Bash(bash -n gateway/run.sh)"
     ]
   }
 }
