@@ -76,7 +76,9 @@
       "Bash(DATABASE_URL=\"postgresql+asyncpg://agentic:agentic_dev_pw@localhost:54086/agentic_ai\" .venv/bin/pytest)",
       "Bash(DATABASE_URL=\"postgresql+asyncpg://agentic:agentic_dev_pw@localhost:54086/agentic_ai\" .venv/bin/pytest tests/test_conversations.py::TestConversationsAPI::test_chat_with_conversation_id_persists_messages -v)",
       "WebSearch",
-      "Bash(.claude/hooks/session-start.sh)"
+      "Bash(.claude/hooks/session-start.sh)",
+      "Bash(python *)",
+      "Bash(python3 *)"
     ]
   }
 }
