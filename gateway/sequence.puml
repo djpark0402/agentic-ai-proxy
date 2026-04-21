@@ -1,0 +1,74 @@
+@startuml guardrail-gateway-flow
+title PAC + CA 기반 Guardrail Gateway — "안녕하세요" 마스킹 시나리오
+
+actor       User                       as U
+participant "Browser\n(Chrome/Safari)" as B
+participant "macOS\n(Keychain/Network)" as OS
+participant "mitmproxy CA"             as CA
+participant "mitmproxy\n127.0.0.1:8888" as MP
+participant "PAC Server\n127.0.0.1:8889" as PS
+participant "claude.ai\n(원격)"         as SV
+
+== Phase 1. 최초 셋업 (1회성) ==
+
+U  -> MP : 첫 실행 ./gateway/run.sh
+MP -> CA : CA 자체 생성\n~/.mitmproxy/mitmproxy-ca-cert.pem
+U  -> OS : sudo security add-trusted-cert\n-k System.keychain <CA>
+OS -->  U : 시스템 키체인에 "항상 신뢰" 등록
+
+U  -> OS : networksetup -setautoproxyurl "Wi-Fi"\n  http://localhost:8889/proxy.pac
+U  -> OS : networksetup -setautoproxystate "Wi-Fi" on
+OS -->  U : PAC 자동 구성 활성화
+
+U  -> MP : ./gateway/run.sh (재실행)
+MP -> PS : python -m gateway.pac_server (8889)
+MP -> MP : mitmdump -p 8888 -s gateway/addon.py
+
+== Phase 2. 런타임 — 프롬프트 "안녕하세요" 전송 ==
+
+U -> B : claude.ai에서 "안녕하세요" 입력 → 전송
+B -> OS : (새 연결) 프록시 정책 질의
+OS -> PS : GET /proxy.pac
+PS -->OS : FindProxyForURL 스크립트 반환
+OS -->B  : host=claude.ai → PROXY 127.0.0.1:8888
+
+group TLS 터널 수립 (MITM)
+  B  -> MP : CONNECT claude.ai:443
+  MP -> SV : TCP + TLS handshake
+  SV -->MP : 정식 인증서
+  MP -> CA : claude.ai leaf 인증서 동적 서명
+  CA -->MP : leaf cert (mitmproxy CA 서명)
+  MP -->B  : TLS handshake (leaf cert 제시)
+  note right of B
+    Keychain에 mitmproxy CA가
+    "항상 신뢰"로 등록되어 있어
+    검증 성공
+  end note
+end
+
+group 요청 변조 (Guardrail 동작)
+  B  -> MP : POST /api/.../completion\n{"prompt":"안녕하세요"}
+  MP -> MP : addon.request(flow)
+  MP -> MP : is_target_host("claude.ai") = True
+  MP -> MP : apply_masking(body)\n"안녕하세요" → "***MASKED***"
+  MP -> MP : flow.request.set_content(masked)
+  MP -> MP : print [guardrail] REQUEST ...\n  *** MASKED targets: ['안녕하세요'] ***
+  MP -> SV : POST /api/.../completion\n{"prompt":"***MASKED***"}  ← 변조 반영
+  note right of SV
+    원본 "안녕하세요"는
+    절대 서버에 도달하지 않음
+  end note
+end
+
+SV -->MP : 200 OK\n(LLM이 "***MASKED***"에 대한 응답 생성)
+MP -> MP : addon.response(flow) → print [guardrail] RESPONSE
+MP -->B  : 200 OK (응답 패스스루)
+B  -> U  : 화면에 "***MASKED***"에 대한 답변 표시
+
+note over U
+  사용자는 "안녕하세요"를 입력했지만
+  Claude는 "***MASKED***"에 대해 답변 →
+  Gateway 경유·변조가 정상 동작한 증거
+end note
+
+@enduml
