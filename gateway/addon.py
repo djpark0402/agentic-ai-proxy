@@ -1,18 +1,26 @@
 from __future__ import annotations
 
+import re
 import sys
 from datetime import datetime, timezone
 
 TARGET_DOMAINS = ("claude.ai", "anthropic.com")
 
-# PoC: 하드코딩된 마스킹 타겟. 실제 트래픽은 JSON 인코딩에 따라
-# 한글이 그대로 오거나(application/json; charset=utf-8) JSON 유니코드
-# 이스케이프 형태(\uXXXX)로 올 수 있어 두 형태 모두 매칭한다.
-MASK_TARGETS = (
-    "안녕하세요",
-    "\\uc548\\ub155\\ud558\\uc138\\uc694",
+# 하드코딩된 이름 마스킹 (PoC 증거용)
+#   첫 글자만 남기고 나머지를 * 로 치환
+LITERAL_NAME_MASKS = {
+    "홍길동": "홍**",
+}
+
+# PII 정규식 기반 마스킹
+#   - 주민등록번호: 앞 2자리(YY) 유지, 나머지 마스킹
+#       800101-0000000  →  80****-*******
+#   - 휴대폰 번호: 통신사 3자리 유지, 이후 마스킹
+#       010-1234-5678   →  010-***-****
+PATTERN_MASKS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(\d{2})\d{4}-\d{7}\b"), r"\1****-*******"),
+    (re.compile(r"\b(01\d)-\d{3,4}-\d{4}\b"), r"\1-***-****"),
 )
-MASK_PLACEHOLDER = "***MASKED***"
 
 
 def apply_masking(raw: bytes) -> tuple[bytes, list[str]]:
@@ -25,10 +33,16 @@ def apply_masking(raw: bytes) -> tuple[bytes, list[str]]:
 
     matched: list[str] = []
     new_text = text
-    for target in MASK_TARGETS:
-        if target in new_text:
-            matched.append(target)
-            new_text = new_text.replace(target, MASK_PLACEHOLDER)
+
+    for name, replacement in LITERAL_NAME_MASKS.items():
+        if name in new_text:
+            matched.append(name)
+            new_text = new_text.replace(name, replacement)
+
+    for pattern, replacement in PATTERN_MASKS:
+        for m in pattern.finditer(new_text):
+            matched.append(m.group(0))
+        new_text = pattern.sub(replacement, new_text)
 
     if not matched:
         return raw, []
@@ -77,7 +91,7 @@ class LoggingAddon:
         if matched:
             req.set_content(masked_body)
             body_bytes = masked_body
-            mask_line = f"*** MASKED targets: {matched} → '{MASK_PLACEHOLDER}' ***"
+            mask_line = f"*** MASKED targets: {matched} ***"
         else:
             body_bytes = original_body
             mask_line = "(no masking applied)"
