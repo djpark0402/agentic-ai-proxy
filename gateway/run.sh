@@ -24,16 +24,28 @@ if [[ ! -x "$VENV_BIN/mitmdump" ]]; then
   exit 1
 fi
 
+PAC_PID=""
+
 cleanup() {
-  if [[ -n "${PAC_PID:-}" ]] && kill -0 "$PAC_PID" 2>/dev/null; then
+  if [[ -n "$PAC_PID" ]] && kill -0 "$PAC_PID" 2>/dev/null; then
     kill "$PAC_PID" 2>/dev/null || true
+    wait "$PAC_PID" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT INT TERM
+
+# 이전 실행에서 남은 pac_server(8889)가 있으면 정리
+if existing_pid=$(lsof -tiTCP:8889 -sTCP:LISTEN 2>/dev/null); then
+  echo "[gateway] 포트 8889 점유 프로세스 감지 (PID $existing_pid) → 종료"
+  kill "$existing_pid" 2>/dev/null || true
+  sleep 1
+fi
 
 cd "$REPO_ROOT"
 
 "$VENV_BIN/python" -m gateway.pac_server &
 PAC_PID=$!
 
-exec "$VENV_BIN/mitmdump" -p 8888 -s gateway/addon.py
+# mitmdump는 foreground 실행 — Ctrl+C 시 trap이 pac_server를 정리할 수 있도록
+# exec를 쓰지 않는다 (exec은 쉘 트랩을 대체해 orphan이 남는다)
+"$VENV_BIN/mitmdump" -p 8888 -s gateway/addon.py || true
