@@ -1,66 +1,108 @@
 @startuml guardrail-gateway-flow
-title PAC + CA 기반 Guardrail Gateway — "안녕하세요" 마스킹 시나리오
+title PAC + CA 기반 Guardrail Gateway — 전체 절차 + "안녕하세요" 마스킹
 
-actor       User                       as U
-participant "Browser\n(Chrome/Safari)" as B
-participant "macOS\n(Keychain/Network)" as OS
-participant "mitmproxy CA"             as CA
+actor       User                        as U
+participant "Shell\n(zsh)"              as SH
+participant "Browser\n(Chrome/Safari)"  as B
+participant "macOS\nKeychain/Network"   as OS
+participant "mitmproxy CA\n~/.mitmproxy/" as CA
 participant "mitmproxy\n127.0.0.1:8888" as MP
 participant "PAC Server\n127.0.0.1:8889" as PS
-participant "claude.ai\n(원격)"         as SV
+participant "claude.ai\n(원격)"          as SV
 
-== Phase 1. 최초 셋업 (1회성) ==
+== Phase 0. Python 환경 준비 (최초 1회) ==
 
-U  -> MP : 첫 실행 ./gateway/run.sh
-MP -> CA : CA 자체 생성\n~/.mitmproxy/mitmproxy-ca-cert.pem
-U  -> OS : sudo security add-trusted-cert\n-k System.keychain <CA>
-OS -->  U : 시스템 키체인에 "항상 신뢰" 등록
+U -> SH  : python3 -m venv gateway/.venv
+U -> SH  : gateway/.venv/bin/pip install\n  -r gateway/requirements.txt
+note right of SH
+  설치 패키지: mitmproxy>=11.0
+  (mitmdump 실행 파일은
+  gateway/.venv/bin/mitmdump)
+end note
 
-U  -> OS : networksetup -setautoproxyurl "Wi-Fi"\n  http://localhost:8889/proxy.pac
-U  -> OS : networksetup -setautoproxystate "Wi-Fi" on
-OS -->  U : PAC 자동 구성 활성화
+== Phase 1. CA 자동 생성 (최초 run.sh 실행) ==
 
-U  -> MP : ./gateway/run.sh (재실행)
-MP -> PS : python -m gateway.pac_server (8889)
-MP -> MP : mitmdump -p 8888 -s gateway/addon.py
+U  -> SH : ./gateway/run.sh
+SH -> MP : mitmdump -p 8888 -s gateway/addon.py
+activate MP
+MP -> CA : (없으면) CA 자동 생성
+note right of CA
+  ~/.mitmproxy/
+  ├── mitmproxy-ca.pem          (CA + 개인키)
+  ├── mitmproxy-ca-cert.pem     (CA 공개, macOS/Linux 신뢰 설치용)
+  ├── mitmproxy-ca-cert.cer     (동일 내용, .cer)
+  ├── mitmproxy-ca-cert.p12     (Windows/iOS용)
+  └── mitmproxy-dhparam.pem     (DH 파라미터)
+end note
+U  -> SH : Ctrl+C (일단 중단)
+deactivate MP
 
-== Phase 2. 런타임 — 프롬프트 "안녕하세요" 전송 ==
+== Phase 2. CA "항상 신뢰" 등록 (최초 1회) ==
 
-U -> B : claude.ai에서 "안녕하세요" 입력 → 전송
-B -> OS : (새 연결) 프록시 정책 질의
-OS -> PS : GET /proxy.pac
-PS -->OS : FindProxyForURL 스크립트 반환
-OS -->B  : host=claude.ai → PROXY 127.0.0.1:8888
+U  -> SH : sudo security add-trusted-cert \\\n  -d -r trustRoot \\\n  -k /Library/Keychains/System.keychain \\\n  ~/.mitmproxy/mitmproxy-ca-cert.pem
+SH -> OS : 시스템 키체인 쓰기 (sudo 비밀번호)
+OS -->SH : CA 등록 완료 (항상 신뢰)
+note right of OS
+  ⚠ mitmproxy-ca.pem(개인키 포함)은
+  절대 키체인에 등록하지 않음.
+  반드시 mitmproxy-ca-cert.pem 만.
+end note
+
+== Phase 3. 시스템 프록시(PAC) 설정 (최초 1회) ==
+
+U  -> SH : networksetup -listallnetworkservices
+SH -->U  : 목록 (예: "Wi-Fi", "USB 10/100/1000 LAN", ...)
+U  -> SH : networksetup -setautoproxyurl "Wi-Fi" \\\n  http://localhost:8889/proxy.pac
+U  -> SH : networksetup -setautoproxystate "Wi-Fi" on
+SH -> OS : PAC URL/활성 상태 쓰기
+U  -> SH : scutil --proxy
+SH -->U  : ProxyAutoConfigEnable : 1\nProxyAutoConfigURLString : http://localhost:8889/proxy.pac
+
+== Phase 4. 서비스 기동 ==
+
+U  -> SH : ./gateway/run.sh
+SH -> PS : gateway/.venv/bin/python -m gateway.pac_server (8889)
+activate PS
+SH -> MP : gateway/.venv/bin/mitmdump -p 8888 -s gateway/addon.py
+activate MP
+
+== Phase 5. 런타임 — claude.ai에 "안녕하세요" 전송 ==
+
+U -> B  : claude.ai 접속 → "안녕하세요" 입력 → 전송
+B -> OS : (최초 연결) 프록시 정책 조회
+OS -> PS : GET http://localhost:8889/proxy.pac
+PS -->OS : FindProxyForURL 스크립트
+OS -->B  : host=claude.ai → "PROXY 127.0.0.1:8888"
 
 group TLS 터널 수립 (MITM)
   B  -> MP : CONNECT claude.ai:443
   MP -> SV : TCP + TLS handshake
-  SV -->MP : 정식 인증서
-  MP -> CA : claude.ai leaf 인증서 동적 서명
-  CA -->MP : leaf cert (mitmproxy CA 서명)
+  SV -->MP : claude.ai 정식 인증서
+  MP -> CA : claude.ai 용 leaf 인증서 동적 서명\n(mitmproxy-ca.pem 개인키 사용)
+  CA -->MP : leaf cert
   MP -->B  : TLS handshake (leaf cert 제시)
   note right of B
-    Keychain에 mitmproxy CA가
-    "항상 신뢰"로 등록되어 있어
-    검증 성공
+    Keychain의 mitmproxy CA가
+    "항상 신뢰" 등록되어 있어
+    leaf cert 검증 성공
   end note
 end
 
-group 요청 변조 (Guardrail 동작)
-  B  -> MP : POST /api/.../completion\n{"prompt":"안녕하세요"}
-  MP -> MP : addon.request(flow)
+group Guardrail 요청 변조
+  B  -> MP : POST https://claude.ai/api/.../completion\n{"prompt":"안녕하세요"}
+  MP -> MP : addon.LoggingAddon.request(flow)
   MP -> MP : is_target_host("claude.ai") = True
   MP -> MP : apply_masking(body)\n"안녕하세요" → "***MASKED***"
-  MP -> MP : flow.request.set_content(masked)
-  MP -> MP : print [guardrail] REQUEST ...\n  *** MASKED targets: ['안녕하세요'] ***
-  MP -> SV : POST /api/.../completion\n{"prompt":"***MASKED***"}  ← 변조 반영
+  MP -> MP : flow.request.set_content(masked_body)
+  MP -> MP : print "[guardrail] REQUEST ...\n  *** MASKED targets: ['안녕하세요'] ***"
+  MP -> SV : POST /api/.../completion\n{"prompt":"***MASKED***"}  ← 변조된 body
   note right of SV
     원본 "안녕하세요"는
     절대 서버에 도달하지 않음
   end note
 end
 
-SV -->MP : 200 OK\n(LLM이 "***MASKED***"에 대한 응답 생성)
+SV -->MP : 200 OK\n(LLM이 "***MASKED***"에 대해 응답 생성)
 MP -> MP : addon.response(flow) → print [guardrail] RESPONSE
 MP -->B  : 200 OK (응답 패스스루)
 B  -> U  : 화면에 "***MASKED***"에 대한 답변 표시
@@ -70,5 +112,14 @@ note over U
   Claude는 "***MASKED***"에 대해 답변 →
   Gateway 경유·변조가 정상 동작한 증거
 end note
+
+== Phase 6. 정리 (선택) ==
+
+U  -> SH : Ctrl+C (run.sh 종료)
+SH -> PS : trap cleanup → kill pac_server
+deactivate PS
+deactivate MP
+U  -> SH : networksetup -setautoproxystate "Wi-Fi" off  (PAC 해제 원할 때)
+U  -> SH : sudo security delete-certificate \\\n  -c "mitmproxy" /Library/Keychains/System.keychain  (CA 제거 원할 때)
 
 @enduml
