@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PAC + CA Guardrail Gateway — 인터랙티브 시퀀스 가이드</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #1a2028;
+    --panel-2: #232b36;
+    --border: #2d3643;
+    --text: #e6edf3;
+    --muted: #8b95a5;
+    --accent: #58a6ff;
+    --accent-2: #7ee787;
+    --warn: #f0b849;
+    --danger: #ff7b72;
+    --self: #d2a8ff;
+    --note: #ffa657;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+                 "Noto Sans KR", "Malgun Gothic", sans-serif;
+    line-height: 1.55;
+  }
+  header {
+    padding: 20px 28px 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #141a22 0%, #0f1419 100%);
+  }
+  header h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .sub b { color: var(--accent); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 0;
+    min-height: calc(100vh - 84px);
+  }
+  .left {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+  }
+  .right {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+  }
+
+  /* === 참여자 헤더 === */
+  .participants {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    padding: 14px 16px 8px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 5;
+  }
+  .participant {
+    text-align: center;
+    padding: 10px 4px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    line-height: 1.3;
+    transition: all 0.25s ease;
+  }
+  .participant b { display: block; font-size: 12px; color: var(--text); margin-bottom: 2px; }
+  .participant .meta { color: var(--muted); font-size: 10px; }
+  .participant.active-src {
+    background: #1f3a5f; border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(88,166,255,0.3);
+    transform: translateY(-2px);
+  }
+  .participant.active-dst {
+    background: #1e3a28; border-color: var(--accent-2);
+    box-shadow: 0 0 0 2px rgba(126,231,135,0.3);
+    transform: translateY(-2px);
+  }
+
+  /* === 시퀀스 영역 === */
+  .sequence-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .phase-block { margin-bottom: 14px; }
+  .phase-title {
+    background: linear-gradient(90deg, #2d3643 0%, transparent 100%);
+    padding: 6px 12px;
+    border-left: 3px solid var(--accent);
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    margin-bottom: 8px;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 3px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    font-size: 12.5px;
+  }
+  .step:hover { background: var(--panel); }
+  .step.active {
+    background: #1a2a40;
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px rgba(88,166,255,0.15);
+  }
+  .step.done { opacity: 0.55; }
+  .step .num {
+    font-size: 11px; color: var(--muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .step.active .num { color: var(--accent); font-weight: 700; }
+  .step .body { display: flex; flex-direction: column; gap: 2px; }
+  .step .arrow {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .step .arrow .src { color: var(--accent); }
+  .step .arrow .dst { color: var(--accent-2); }
+  .step .arrow .op { color: var(--text); margin: 0 4px; }
+  .step .title { color: var(--text); font-weight: 500; }
+  .step.kind-self .arrow .dst,
+  .step.kind-self .arrow .src { color: var(--self); }
+  .step.kind-return .arrow .op { color: var(--warn); }
+  .step.kind-note { background: rgba(255,166,87,0.04); }
+  .step.kind-note .arrow { color: var(--note); }
+
+  /* === 우측 디테일 패널 === */
+  .controls {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel-2);
+  }
+  .controls button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .controls button:hover:not(:disabled) {
+    background: #2d3643;
+    border-color: var(--accent);
+  }
+  .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .controls button.primary {
+    background: var(--accent);
+    color: #0f1419;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .controls button.primary:hover:not(:disabled) { background: #79b8ff; }
+  .controls .indicator {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .controls .indicator b { color: var(--accent); font-size: 14px; }
+
+  .detail {
+    flex: 1;
+    padding: 20px 22px 28px;
+    overflow-y: auto;
+  }
+  .detail .phase-badge {
+    display: inline-block;
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+  }
+  .detail h2 {
+    margin: 0 0 14px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+  .flow-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 18px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .flow-line .party {
+    flex: 1;
+    text-align: center;
+    padding: 8px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .flow-line .party.src { background: rgba(88,166,255,0.15); color: var(--accent); border: 1px solid var(--accent); }
+  .flow-line .party.dst { background: rgba(126,231,135,0.15); color: var(--accent-2); border: 1px solid var(--accent-2); }
+  .flow-line .party.self-party { background: rgba(210,168,255,0.15); color: var(--self); border: 1px solid var(--self); }
+  .flow-line .op {
+    font-size: 18px;
+    color: var(--muted);
+    font-family: ui-monospace, monospace;
+  }
+
+  .section-title {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 18px 0 8px;
+    font-weight: 600;
+  }
+  .detail p { margin: 0 0 10px; font-size: 13.5px; color: #d0d7de; }
+  .detail pre {
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    color: var(--accent-2);
+    margin: 0 0 10px;
+    line-height: 1.5;
+  }
+  .detail .why {
+    background: rgba(240, 184, 73, 0.08);
+    border-left: 3px solid var(--warn);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 10px 0;
+    font-size: 13px;
+    color: #e8d9b4;
+  }
+  .detail .why b { color: var(--warn); }
+  .detail .note-box {
+    background: rgba(255, 166, 87, 0.08);
+    border-left: 3px solid var(--note);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 10px 0;
+    font-size: 13px;
+    color: #f0d4b0;
+  }
+  .detail .danger-box {
+    background: rgba(255, 123, 114, 0.08);
+    border-left: 3px solid var(--danger);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 10px 0;
+    font-size: 13px;
+    color: #f5c0bc;
+  }
+  .detail ul { padding-left: 20px; margin: 8px 0; font-size: 13px; }
+  .detail li { margin-bottom: 4px; }
+  .detail code {
+    background: #0b0f14;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--accent-2);
+  }
+
+  .tips {
+    padding: 10px 16px;
+    background: var(--panel-2);
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+  }
+  .tips kbd {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 10px;
+    color: var(--text);
+  }
+
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    .right { border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PAC + CA 기반 Guardrail Gateway — 인터랙티브 시퀀스</h1>
+  <div class="sub">
+    시나리오: 브라우저에서 <b>"안녕하세요"</b> 전송 → mitmproxy가 <b>"***MASKED***"</b>로 변조 → claude.ai는 원문을 절대 보지 못함
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 좌측: 참여자 + 스텝 리스트 -->
+  <div class="left">
+    <div class="participants" id="participants"></div>
+    <div class="sequence-wrap" id="sequenceWrap"></div>
+  </div>
+
+  <!-- 우측: 컨트롤 + 디테일 -->
+  <div class="right">
+    <div class="controls">
+      <button id="resetBtn" title="처음으로 (Home)">⟲ 처음</button>
+      <button id="prevBtn" title="이전 (←)">◀ 이전</button>
+      <button id="nextBtn" class="primary" title="다음 (→ / Space)">다음 ▶</button>
+      <button id="autoBtn" title="자동 재생">▶ 자동</button>
+      <span class="indicator"><b id="curIdx">1</b> / <span id="totIdx">1</span></span>
+    </div>
+    <div class="detail" id="detail"></div>
+    <div class="tips">
+      단축키: <kbd>→</kbd> 다음 · <kbd>←</kbd> 이전 · <kbd>Home</kbd> 처음 · <kbd>Space</kbd> 다음 · <kbd>A</kbd> 자동 재생
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================================================================
+// 참여자 정의 (sequence.puml과 동일한 8개)
+// =========================================================================
+const PARTICIPANTS = [
+  { id: 'U',  name: 'User',        meta: '사용자' },
+  { id: 'SH', name: 'Shell',       meta: 'zsh' },
+  { id: 'B',  name: 'Browser',     meta: 'Chrome/Safari' },
+  { id: 'OS', name: 'macOS',       meta: 'Keychain/Network' },
+  { id: 'CA', name: 'mitmproxy CA',meta: '~/.mitmproxy/' },
+  { id: 'MP', name: 'mitmproxy',   meta: '127.0.0.1:8888' },
+  { id: 'PS', name: 'PAC Server',  meta: '127.0.0.1:8889' },
+  { id: 'SV', name: 'claude.ai',   meta: '원격' },
+];
+
+// =========================================================================
+// 모든 스텝 (sequence.puml의 메시지를 1:1로 분해 + 상세 설명)
+// kind: 'sync' (→), 'return' (-->), 'self' (자기 액션), 'note' (주석)
+// =========================================================================
+const STEPS = [
+
+  // ----- Phase 0 -----
+  {
+    phase: 'Phase 0. Python 환경 준비 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'Python 가상환경(venv) 생성',
+    code: 'python3 -m venv gateway/.venv',
+    what: '<code>gateway/.venv</code> 디렉토리에 격리된 Python 런타임을 만듭니다. 시스템 Python을 오염시키지 않고 mitmproxy 같은 패키지를 설치할 수 있게 됩니다.',
+    why: '<b>왜 venv?</b> mitmproxy는 의존 패키지가 많고 버전 충돌 가능성이 크므로, 프로젝트 전용 가상환경으로 격리해야 재현성과 안전성을 확보할 수 있습니다.',
+  },
+  {
+    phase: 'Phase 0. Python 환경 준비 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: '의존성 설치',
+    code: 'gateway/.venv/bin/pip install -r gateway/requirements.txt',
+    what: '<code>requirements.txt</code>에 명시된 패키지(<code>mitmproxy&gt;=11.0</code> 등)를 venv 안에 설치합니다. 설치 후 <code>gateway/.venv/bin/mitmdump</code> 실행 파일이 생깁니다.',
+    note: 'mitmproxy는 TLS 인터셉트·addon·콘솔/웹 UI를 모두 제공하지만, 이 게이트웨이는 <code>mitmdump</code>(헤드리스 CLI)만 사용합니다.',
+  },
+
+  // ----- Phase 1 -----
+  {
+    phase: 'Phase 1. CA 자동 생성 (최초 run.sh 실행)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'run.sh 최초 실행',
+    code: './gateway/run.sh',
+    what: '게이트웨이 기동 스크립트를 실행합니다. <b>최초 실행 시점</b>에 mitmproxy가 자체 Root CA를 생성하기 때문에, "한 번 실행 → Ctrl+C → CA 신뢰 등록"의 준비 단계가 이번 Phase의 목적입니다.',
+  },
+  {
+    phase: 'Phase 1. CA 자동 생성 (최초 run.sh 실행)',
+    from: 'SH', to: 'MP', kind: 'sync',
+    title: 'mitmdump 기동',
+    code: 'mitmdump -p 8888 -s gateway/addon.py',
+    what: '포트 <code>8888</code>에서 HTTPS 인터셉트 프록시를 띄우고, 요청/응답을 후킹할 <code>addon.py</code>를 로드합니다.',
+    why: '<b>왜 addon?</b> mitmproxy는 플러그인(addon) 구조로 <code>request()/response()</code> 훅을 제공합니다. 이 훅 안에서 body를 읽고 <code>"안녕하세요" → "***MASKED***"</code>로 치환합니다.',
+  },
+  {
+    phase: 'Phase 1. CA 자동 생성 (최초 run.sh 실행)',
+    from: 'MP', to: 'CA', kind: 'sync',
+    title: 'CA가 없으면 자동 생성',
+    what: 'mitmproxy는 <code>~/.mitmproxy/</code> 디렉토리를 스캔해서 CA 파일이 없으면 <b>새 Root CA를 자동 생성</b>합니다. 자기 자신을 자기 개인키로 서명한(self-signed) 최상위 인증서입니다.',
+    code: `~/.mitmproxy/
+├── mitmproxy-ca.pem          ← CA + 개인키 (0600, 유출 금지)
+├── mitmproxy-ca-cert.pem     ← CA 공개부 (macOS/Linux 신뢰 설치용)
+├── mitmproxy-ca-cert.cer     ← 동일 내용, .cer 확장자
+├── mitmproxy-ca-cert.p12     ← Windows/iOS용 PKCS#12
+└── mitmproxy-dhparam.pem     ← DH 키교환 파라미터`,
+    danger: '<b>권한 차이</b>: 개인키 포함 파일(<code>.pem</code>, <code>.p12</code>)은 <code>0600</code>(본인만), 공개 cert는 <code>0644</code>(누구나 읽기). 개인키가 유출되면 임의의 도메인 leaf 인증서를 위조할 수 있으므로 반드시 보호해야 합니다.',
+  },
+  {
+    phase: 'Phase 1. CA 자동 생성 (최초 run.sh 실행)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'Ctrl+C (일단 중단)',
+    what: 'CA 파일이 만들어진 것을 확인했으면 프로세스를 중단합니다. 다음 Phase(CA 신뢰 등록)를 먼저 해야 브라우저가 leaf 인증서를 검증할 때 에러가 나지 않습니다.',
+    why: '<b>순서가 중요한 이유</b>: CA를 먼저 신뢰 등록하지 않은 채로 서비스를 올리면, 브라우저는 "알 수 없는 CA가 서명한 인증서"라며 경고를 띄우고 TLS 핸드셰이크가 실패합니다.',
+  },
+
+  // ----- Phase 2 -----
+  {
+    phase: 'Phase 2. CA "항상 신뢰" 등록 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: '시스템 키체인에 CA 추가 명령',
+    code: `sudo security add-trusted-cert \\
+  -d -r trustRoot \\
+  -k /Library/Keychains/System.keychain \\
+  ~/.mitmproxy/mitmproxy-ca-cert.pem`,
+    what: 'macOS의 <code>security</code> CLI로 mitmproxy Root CA를 <b>시스템 키체인</b>에 "항상 신뢰(trustRoot)"로 등록합니다. 옵션 의미:',
+    details: [
+      '<code>-d</code>: Admin cert store에 넣기',
+      '<code>-r trustRoot</code>: 루트 CA로서 신뢰',
+      '<code>-k /Library/Keychains/System.keychain</code>: 시스템 전역 키체인 (사용자별이 아닌)',
+    ],
+  },
+  {
+    phase: 'Phase 2. CA "항상 신뢰" 등록 (최초 1회)',
+    from: 'SH', to: 'OS', kind: 'sync',
+    title: '시스템 키체인 쓰기 (sudo 비밀번호)',
+    what: 'macOS가 sudo 비밀번호를 요구합니다. 시스템 키체인은 <b>관리자 권한</b>이 있어야만 수정할 수 있기 때문입니다. 사용자별 로그인 키체인(<code>~/Library/Keychains/login.keychain-db</code>)은 sudo 없이도 수정 가능하지만, 이 경우 다른 사용자 세션에서는 신뢰되지 않습니다.',
+  },
+  {
+    phase: 'Phase 2. CA "항상 신뢰" 등록 (최초 1회)',
+    from: 'OS', to: 'SH', kind: 'return',
+    title: 'CA 등록 완료 (항상 신뢰)',
+    what: '이제부터 이 Mac에서 <code>mitmproxy</code> CA가 서명한 모든 leaf 인증서가 <b>정상</b>으로 검증됩니다. Safari, Chrome, curl 등 시스템 신뢰 저장소를 참조하는 모든 클라이언트에 적용됩니다.',
+    danger: '<b>⚠ 반드시 <code>mitmproxy-ca-cert.pem</code>(공개부)만 등록</b>하세요. 개인키가 들어있는 <code>mitmproxy-ca.pem</code>은 <b>절대</b> 키체인에 넣지 마세요. 키체인 접근 권한을 가진 프로세스가 개인키를 유출할 수 있습니다.',
+  },
+
+  // ----- Phase 3 -----
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: '네트워크 서비스 목록 조회',
+    code: 'networksetup -listallnetworkservices',
+    what: 'macOS의 모든 네트워크 인터페이스 이름을 가져옵니다. "Wi-Fi", "USB 10/100/1000 LAN" 같은 이름이 표시됩니다. 다음 명령에 정확한 이름이 필요하기 때문에 먼저 확인하는 단계입니다.',
+  },
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'SH', to: 'U', kind: 'return',
+    title: '인터페이스 목록 반환',
+    what: '예: <code>Wi-Fi</code>, <code>USB 10/100/1000 LAN</code>, <code>Thunderbolt Bridge</code>. 현재 사용 중인 인터페이스(보통 <code>Wi-Fi</code>)에 PAC을 설정합니다.',
+  },
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'PAC URL 설정',
+    code: 'networksetup -setautoproxyurl "Wi-Fi" http://localhost:8889/proxy.pac',
+    what: 'macOS 시스템 프록시 설정에 <b>자동 프록시 구성(PAC)</b> URL을 지정합니다. 모든 앱이 인터넷 접속 시 이 URL을 조회해서 "어느 프록시를 쓸지"를 결정하게 됩니다.',
+    why: '<b>왜 PAC?</b> 고정 프록시 대신 PAC 스크립트를 쓰면 "claude.ai만 프록시 경유, 나머지는 직통" 같은 <b>도메인별 라우팅</b>이 가능합니다. 전체 트래픽을 모두 인터셉트할 필요가 없어 성능·보안 모두 이롭습니다.',
+  },
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'PAC 활성화',
+    code: 'networksetup -setautoproxystate "Wi-Fi" on',
+    what: 'PAC URL을 설정만 해서는 동작하지 않습니다. <b>상태(state)</b>를 <code>on</code>으로 켜야 실제로 모든 요청이 PAC를 조회하기 시작합니다.',
+  },
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'SH', to: 'OS', kind: 'sync',
+    title: 'PAC URL/활성 상태를 시스템에 쓰기',
+    what: '<code>networksetup</code>은 내부적으로 <code>SystemConfiguration</code> 프레임워크를 호출해 네트워크 환경설정을 수정합니다. 변경 즉시 모든 신규 TCP 연결에 반영됩니다.',
+  },
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'PAC 설정 검증',
+    code: 'scutil --proxy',
+    what: '현재 시스템이 인식하는 프록시 설정을 출력합니다. PAC가 올바르게 들어갔는지 확인하는 검증 단계입니다.',
+  },
+  {
+    phase: 'Phase 3. 시스템 프록시(PAC) 설정 (최초 1회)',
+    from: 'SH', to: 'U', kind: 'return',
+    title: '설정 확인: PAC 활성 + URL',
+    code: `ProxyAutoConfigEnable     : 1
+ProxyAutoConfigURLString  : http://localhost:8889/proxy.pac`,
+    what: '<code>ProxyAutoConfigEnable: 1</code>이면 PAC가 켜진 상태, URL이 우리가 설정한 값과 일치하면 Phase 3 완료입니다.',
+  },
+
+  // ----- Phase 4 -----
+  {
+    phase: 'Phase 4. 서비스 기동',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'run.sh 정식 실행',
+    code: './gateway/run.sh',
+    what: '준비가 끝났으므로 이제 PAC 서버와 mitmdump를 동시에 띄웁니다. <code>run.sh</code> 내부에서 두 프로세스를 백그라운드로 실행하고 <code>trap</code>으로 종료를 처리합니다.',
+  },
+  {
+    phase: 'Phase 4. 서비스 기동',
+    from: 'SH', to: 'PS', kind: 'sync',
+    title: 'PAC 서버 기동 (8889)',
+    code: 'gateway/.venv/bin/python -m gateway.pac_server',
+    what: '127.0.0.1:8889에서 HTTP 서버를 띄우고 <code>/proxy.pac</code> 경로로 <code>FindProxyForURL</code> 함수를 담은 스크립트를 반환합니다.',
+    note: 'PAC 스크립트의 역할: <code>host === "claude.ai"</code>이면 <code>"PROXY 127.0.0.1:8888"</code>을, 그 외에는 <code>"DIRECT"</code>를 반환 → 특정 도메인만 mitmproxy 경유시킴.',
+  },
+  {
+    phase: 'Phase 4. 서비스 기동',
+    from: 'SH', to: 'MP', kind: 'sync',
+    title: 'mitmdump 기동 (8888)',
+    code: 'gateway/.venv/bin/mitmdump -p 8888 -s gateway/addon.py',
+    what: '127.0.0.1:8888에서 HTTPS 인터셉트 프록시가 기동됩니다. 이번에는 이미 CA가 생성·신뢰됨 상태이므로 그대로 운영 모드로 들어갑니다.',
+  },
+
+  // ----- Phase 5 -----
+  {
+    phase: 'Phase 5. 런타임 — claude.ai에 "안녕하세요" 전송',
+    from: 'U', to: 'B', kind: 'sync',
+    title: '브라우저에서 claude.ai 접속 → "안녕하세요" 입력',
+    what: '사용자는 평범하게 Chrome이나 Safari에서 <code>claude.ai</code>에 접속하고, 채팅창에 <b>"안녕하세요"</b>를 입력한 뒤 전송 버튼을 누릅니다. 이후 발생하는 모든 일은 사용자에게 <b>보이지 않는 중간 처리</b>입니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — claude.ai에 "안녕하세요" 전송',
+    from: 'B', to: 'OS', kind: 'sync',
+    title: '(최초 연결) 프록시 정책 조회',
+    what: '브라우저는 TCP 연결을 맺기 전에 <b>macOS에 "이 URL은 어느 프록시를 써야 하나요?"</b> 하고 물어봅니다. PAC가 설정되어 있으므로 OS는 PAC 스크립트를 실행해서 답을 줘야 합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — claude.ai에 "안녕하세요" 전송',
+    from: 'OS', to: 'PS', kind: 'sync',
+    title: 'PAC 스크립트 GET',
+    code: 'GET http://localhost:8889/proxy.pac',
+    what: 'macOS가 PAC URL에서 스크립트를 가져옵니다. 캐시 TTL이 있어 매 요청마다는 아니고, 주기적으로 다시 받아옵니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — claude.ai에 "안녕하세요" 전송',
+    from: 'PS', to: 'OS', kind: 'return',
+    title: 'FindProxyForURL 스크립트 응답',
+    code: `function FindProxyForURL(url, host) {
+  if (host === "claude.ai" || dnsDomainIs(host, ".claude.ai")) {
+    return "PROXY 127.0.0.1:8888";
+  }
+  return "DIRECT";
+}`,
+    what: 'PAC 서버가 JS 스크립트를 응답합니다. macOS는 이 스크립트를 내장 엔진으로 실행합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — claude.ai에 "안녕하세요" 전송',
+    from: 'OS', to: 'B', kind: 'return',
+    title: '라우팅 결정: PROXY 127.0.0.1:8888',
+    what: 'macOS가 PAC의 <code>FindProxyForURL("https://claude.ai/...", "claude.ai")</code>를 실행한 결과를 브라우저에 돌려줍니다. claude.ai는 mitmproxy로 보내라는 의미입니다.',
+    why: '<b>포인트</b>: 이 결정이 있기에 브라우저는 claude.ai와 <b>직접</b> 연결하지 않고 mitmproxy를 거칩니다. 다른 도메인은 <code>DIRECT</code>를 받아 평소처럼 직통 연결합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — TLS 터널 수립 (MITM)',
+    from: 'B', to: 'MP', kind: 'sync',
+    title: 'CONNECT claude.ai:443',
+    code: 'CONNECT claude.ai:443 HTTP/1.1',
+    what: '브라우저는 HTTPS 트래픽을 프록시로 보낼 때 먼저 <code>CONNECT</code> 메서드로 "claude.ai:443으로 TLS 터널을 열어달라"고 요청합니다. 일반적인 프록시는 여기서 단순히 양쪽 TCP를 중계하지만, mitmproxy는 여기서부터 <b>MITM</b>에 개입합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — TLS 터널 수립 (MITM)',
+    from: 'MP', to: 'SV', kind: 'sync',
+    title: '업스트림: claude.ai와 실제 TLS handshake',
+    what: 'mitmproxy가 <b>브라우저 대신</b> claude.ai와 TCP + TLS 핸드셰이크를 맺습니다. 이 연결에서 평문 HTTP body를 주고받게 됩니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — TLS 터널 수립 (MITM)',
+    from: 'SV', to: 'MP', kind: 'return',
+    title: 'claude.ai 정식 인증서 수신',
+    what: 'claude.ai의 진짜 서버 인증서(Let\'s Encrypt 등 공인 CA 서명)가 mitmproxy에 도착합니다. mitmproxy는 이 인증서의 <b>CN/SAN/유효기간</b> 등을 참조해서 클라이언트에게 보여줄 가짜 leaf를 만듭니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — TLS 터널 수립 (MITM)',
+    from: 'MP', to: 'CA', kind: 'sync',
+    title: 'claude.ai용 leaf 인증서 동적 서명',
+    what: 'mitmproxy가 <code>mitmproxy-ca.pem</code>의 <b>개인키</b>로 "CN=claude.ai, SAN=*.claude.ai"인 leaf 인증서를 그 자리에서 만들어 서명합니다.',
+    why: '<b>핵심 트릭</b>: 브라우저는 이 leaf를 mitmproxy CA가 서명했다고 보는데, 이미 Phase 2에서 mitmproxy CA를 "항상 신뢰"로 등록했기 때문에 <b>검증이 통과</b>합니다. 즉 브라우저는 "정상적인 claude.ai TLS 연결"이라고 믿습니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — TLS 터널 수립 (MITM)',
+    from: 'CA', to: 'MP', kind: 'return',
+    title: 'leaf cert 반환',
+    what: '방금 동적으로 만들어진 leaf 인증서가 mitmproxy 메모리로 돌아옵니다. 성능을 위해 mitmproxy는 도메인별 leaf cert를 캐싱합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — TLS 터널 수립 (MITM)',
+    from: 'MP', to: 'B', kind: 'return',
+    title: '다운스트림: 브라우저와 TLS handshake (leaf cert 제시)',
+    what: '이제 mitmproxy는 브라우저 쪽 TLS 연결을 마무리합니다. 방금 만든 leaf cert를 제시하면 브라우저는 "mitmproxy CA가 서명 → 신뢰된 Root → OK"로 검증합니다.',
+    note: 'Keychain의 mitmproxy CA가 <b>"항상 신뢰"</b> 등록되어 있어 leaf cert 검증 성공. 만약 CA를 신뢰 등록하지 않았다면 여기서 <code>NET::ERR_CERT_AUTHORITY_INVALID</code>가 발생합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'B', to: 'MP', kind: 'sync',
+    title: 'POST /api/.../completion  (원문 "안녕하세요")',
+    code: `POST https://claude.ai/api/.../completion
+Content-Type: application/json
+
+{ "prompt": "안녕하세요" }`,
+    what: '브라우저는 정상적인 HTTPS 요청을 보냈다고 생각하지만, 실제로는 mitmproxy가 복호화된 평문으로 body를 볼 수 있습니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'MP', to: 'MP', kind: 'self',
+    title: 'addon.LoggingAddon.request(flow) 훅 발동',
+    what: 'mitmdump가 로드한 <code>addon.py</code>의 <code>request(flow)</code> 메서드가 자동 호출됩니다. 이 훅 안에서 <code>flow.request</code> 객체를 통해 URL, 헤더, body를 모두 읽고 수정할 수 있습니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'MP', to: 'MP', kind: 'self',
+    title: 'is_target_host("claude.ai") = True',
+    what: '타겟 호스트인지 필터링합니다. 타겟이 아니면 그냥 통과시키고, claude.ai처럼 감시 대상이면 마스킹 로직을 실행합니다.',
+    why: '<b>왜 필터?</b> 모든 요청을 변조하면 과잉 간섭이 됩니다. 게이트웨이의 의도는 "특정 LLM 서비스로 나가는 데이터에서만 민감어를 제거"이므로 호스트 기반 필터가 필수입니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'MP', to: 'MP', kind: 'self',
+    title: 'apply_masking(body)  "안녕하세요" → "***MASKED***"',
+    code: `# addon.py 내부 (개념 코드)
+def apply_masking(body: bytes) -> tuple[bytes, list[str]]:
+    text = body.decode("utf-8")
+    matched = []
+    for target in TARGETS:          # ["안녕하세요", ...]
+        if target in text:
+            text = text.replace(target, "***MASKED***")
+            matched.append(target)
+    return text.encode("utf-8"), matched`,
+    what: '요청 body에서 사전에 등록된 민감어를 모두 찾아 <code>***MASKED***</code>로 치환합니다. 치환된 항목의 목록도 함께 반환해서 로그에 남깁니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'MP', to: 'MP', kind: 'self',
+    title: 'flow.request.set_content(masked_body)',
+    what: 'mitmproxy가 실제로 서버에 전송할 body를 <b>변조된 버전</b>으로 교체합니다. 이 시점부터 "안녕하세요"는 더 이상 존재하지 않습니다.',
+    danger: '<b>여기가 가드레일의 핵심</b>: <code>set_content</code>를 호출하지 않으면 로그만 찍히고 원문이 그대로 서버로 갑니다. 반드시 body를 덮어써야 실제 차단 효과가 발생합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'MP', to: 'MP', kind: 'self',
+    title: '로그 출력',
+    code: `[guardrail] REQUEST POST https://claude.ai/api/.../completion
+  *** MASKED targets: ['안녕하세요'] ***`,
+    what: '관리자가 사후 감사할 수 있도록, 어떤 요청에서 어떤 민감어가 검출·치환되었는지 stdout에 기록합니다. 운영 환경에서는 이 로그를 SIEM이나 Splunk로 보낼 것입니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — Guardrail 요청 변조',
+    from: 'MP', to: 'SV', kind: 'sync',
+    title: 'POST → claude.ai  (변조된 body)',
+    code: `POST /api/.../completion
+{ "prompt": "***MASKED***" }`,
+    what: '변조된 body가 업스트림 TLS 연결을 통해 claude.ai에 전송됩니다.',
+    why: '<b>원본 "안녕하세요"는 절대 서버에 도달하지 않습니다.</b> 이것이 이 게이트웨이의 존재 이유입니다 — 어떤 실수나 악의로도 민감 데이터가 외부 LLM 서비스로 유출되지 않도록 강제하는 최종 방어선.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — 응답 반환',
+    from: 'SV', to: 'MP', kind: 'return',
+    title: '200 OK  (LLM이 "***MASKED***"에 대해 응답 생성)',
+    what: 'claude.ai는 정상적인 요청으로 보이는 <code>"***MASKED***"</code>를 받아서 "저는 <code>***MASKED***</code>라는 표현을 이해하지 못하겠습니다" 같은 응답을 생성해 반환합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — 응답 반환',
+    from: 'MP', to: 'MP', kind: 'self',
+    title: 'addon.response(flow) → [guardrail] RESPONSE 로그',
+    what: '응답 쪽 훅도 동일하게 실행되어 응답 body/헤더를 감사하고 로그를 남깁니다. 필요하면 여기서도 응답 body의 마스킹이 가능합니다(예: LLM 답변에서 역방향으로 유출을 차단).',
+  },
+  {
+    phase: 'Phase 5. 런타임 — 응답 반환',
+    from: 'MP', to: 'B', kind: 'return',
+    title: '200 OK  (브라우저로 패스스루)',
+    what: '응답은 그대로 브라우저에 전달됩니다. 브라우저는 전 과정을 평범한 claude.ai와의 통신으로 인식합니다.',
+  },
+  {
+    phase: 'Phase 5. 런타임 — 응답 반환',
+    from: 'B', to: 'U', kind: 'sync',
+    title: '화면에 "***MASKED***"에 대한 답변 표시',
+    what: '사용자는 "안녕하세요"를 입력했지만, 화면에는 Claude가 "<code>***MASKED***</code>가 무엇을 의미하는지 모르겠습니다" 같이 답변합니다.',
+    why: '<b>이 현상 자체가 동작의 증거</b>입니다. 사용자가 친 문장이 서버 측 답변과 맞지 않다는 것은, 중간에서 body가 변조되었다는 직접적인 증거입니다. 운영에서는 UX 저하 없이 민감어만 치환하도록 정교화해야 합니다.',
+  },
+
+  // ----- Phase 6 -----
+  {
+    phase: 'Phase 6. 정리 (선택)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'Ctrl+C (run.sh 종료)',
+    what: '게이트웨이를 중단합니다. <code>run.sh</code>의 <code>trap</code> 핸들러가 발동됩니다.',
+  },
+  {
+    phase: 'Phase 6. 정리 (선택)',
+    from: 'SH', to: 'PS', kind: 'sync',
+    title: 'trap cleanup → kill pac_server & mitmdump',
+    code: `# run.sh (개념)
+cleanup() {
+  kill $PAC_PID $MITM_PID 2>/dev/null
+  wait
+}
+trap cleanup EXIT INT TERM`,
+    what: '<code>run.sh</code>가 띄운 백그라운드 프로세스들(PAC 서버, mitmdump)을 깨끗이 종료시킵니다. 시스템 프록시 설정이나 CA는 그대로 유지됩니다(다음 실행 시 재활용).',
+  },
+  {
+    phase: 'Phase 6. 정리 (선택)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'PAC 해제 (원할 때만)',
+    code: 'networksetup -setautoproxystate "Wi-Fi" off',
+    what: '게이트웨이를 쓰지 않는 동안에도 PAC가 켜져 있으면 매 요청마다 PAC 서버를 찾으려 시도합니다(실패해도 결국 DIRECT로 폴백되지만 레이턴시가 생김). 장기간 미사용 시 끄는 것이 좋습니다.',
+  },
+  {
+    phase: 'Phase 6. 정리 (선택)',
+    from: 'U', to: 'SH', kind: 'sync',
+    title: 'CA 제거 (완전 정리 원할 때)',
+    code: `sudo security delete-certificate \\
+  -c "mitmproxy" /Library/Keychains/System.keychain`,
+    what: '시스템 키체인에서 mitmproxy Root CA를 제거합니다. 이 이후로는 mitmproxy로 인터셉트하면 브라우저가 인증서 경고를 띄우게 되어 자연스럽게 MITM이 차단됩니다.',
+    note: '개발 장비를 팀에 반납하거나, 장기간 이 게이트웨이를 쓸 계획이 없을 때 수행합니다. Root CA가 키체인에 그대로 남아 있으면 악용 가능성이 있으므로 보안상 제거가 권장됩니다.',
+  },
+
+];
+
+// =========================================================================
+// 렌더링
+// =========================================================================
+const $ = (q) => document.querySelector(q);
+
+function renderParticipants() {
+  const el = $('#participants');
+  el.innerHTML = PARTICIPANTS.map(p =>
+    `<div class="participant" data-id="${p.id}">
+       <b>${p.name}</b>
+       <div class="meta">${p.meta}</div>
+     </div>`
+  ).join('');
+}
+
+function participantName(id) {
+  const p = PARTICIPANTS.find(x => x.id === id);
+  return p ? p.name : id;
+}
+
+function arrowOp(kind) {
+  if (kind === 'return') return '◀── ';
+  if (kind === 'self')   return '↻ ';
+  return '──▶ ';
+}
+
+function renderStepList() {
+  const wrap = $('#sequenceWrap');
+  let html = '';
+  let lastPhase = null;
+  STEPS.forEach((s, i) => {
+    if (s.phase !== lastPhase) {
+      if (lastPhase !== null) html += '</div>';
+      html += `<div class="phase-block"><div class="phase-title">${s.phase}</div>`;
+      lastPhase = s.phase;
+    }
+    const op = arrowOp(s.kind);
+    const kindCls = `kind-${s.kind}`;
+    let arrowHtml;
+    if (s.kind === 'self') {
+      arrowHtml = `<span class="src">${s.from}</span><span class="op">${op}</span><span class="src">self</span>`;
+    } else {
+      arrowHtml = `<span class="src">${s.from}</span><span class="op">${op}</span><span class="dst">${s.to}</span>`;
+    }
+    html += `
+      <div class="step ${kindCls}" data-idx="${i}">
+        <div class="num">${i + 1}</div>
+        <div class="body">
+          <div class="arrow">${arrowHtml}</div>
+          <div class="title">${s.title}</div>
+        </div>
+      </div>`;
+  });
+  html += '</div>';
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('.step').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx, 10);
+      goTo(idx);
+    });
+  });
+}
+
+function renderDetail(idx) {
+  const s = STEPS[idx];
+  const d = $('#detail');
+  const selfMode = s.kind === 'self';
+  const flow = selfMode
+    ? `<div class="party self-party">${participantName(s.from)}</div>
+       <div class="op">↻ (자기 액션)</div>
+       <div class="party self-party">${participantName(s.from)}</div>`
+    : `<div class="party src">${participantName(s.from)}</div>
+       <div class="op">${s.kind === 'return' ? '◀──' : '──▶'}</div>
+       <div class="party dst">${participantName(s.to)}</div>`;
+
+  let html = `
+    <span class="phase-badge">${s.phase}</span>
+    <h2>${s.title}</h2>
+    <div class="flow-line">${flow}</div>
+  `;
+
+  if (s.code) {
+    html += `<div class="section-title">명령 / 코드</div>
+             <pre>${escapeHtml(s.code)}</pre>`;
+  }
+
+  if (s.what) {
+    html += `<div class="section-title">무슨 일이 일어나나</div>
+             <p>${s.what}</p>`;
+  }
+
+  if (s.details && s.details.length) {
+    html += `<ul>${s.details.map(d => `<li>${d}</li>`).join('')}</ul>`;
+  }
+
+  if (s.why)    html += `<div class="why">${s.why}</div>`;
+  if (s.note)   html += `<div class="note-box">${s.note}</div>`;
+  if (s.danger) html += `<div class="danger-box">${s.danger}</div>`;
+
+  d.innerHTML = html;
+  d.scrollTop = 0;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => (
+    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
+  ));
+}
+
+function highlightParticipants(idx) {
+  const s = STEPS[idx];
+  document.querySelectorAll('.participant').forEach(el => {
+    el.classList.remove('active-src', 'active-dst');
+    if (el.dataset.id === s.from) el.classList.add('active-src');
+    if (el.dataset.id === s.to && s.kind !== 'self') el.classList.add('active-dst');
+  });
+}
+
+function highlightStep(idx) {
+  document.querySelectorAll('.step').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+    el.classList.toggle('done', i < idx);
+  });
+  const active = document.querySelector('.step.active');
+  if (active) active.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// =========================================================================
+// 상태
+// =========================================================================
+let curIdx = 0;
+let autoTimer = null;
+
+function goTo(idx) {
+  curIdx = Math.max(0, Math.min(STEPS.length - 1, idx));
+  renderDetail(curIdx);
+  highlightParticipants(curIdx);
+  highlightStep(curIdx);
+  $('#curIdx').textContent = curIdx + 1;
+  $('#prevBtn').disabled = curIdx === 0;
+  $('#nextBtn').disabled = curIdx === STEPS.length - 1;
+}
+
+function next() { if (curIdx < STEPS.length - 1) goTo(curIdx + 1); }
+function prev() { if (curIdx > 0) goTo(curIdx - 1); }
+function reset() { goTo(0); stopAuto(); }
+
+function startAuto() {
+  stopAuto();
+  $('#autoBtn').textContent = '■ 정지';
+  autoTimer = setInterval(() => {
+    if (curIdx >= STEPS.length - 1) { stopAuto(); return; }
+    next();
+  }, 2500);
+}
+function stopAuto() {
+  if (autoTimer) clearInterval(autoTimer);
+  autoTimer = null;
+  $('#autoBtn').textContent = '▶ 자동';
+}
+function toggleAuto() { autoTimer ? stopAuto() : startAuto(); }
+
+// =========================================================================
+// 이벤트 바인딩
+// =========================================================================
+function init() {
+  renderParticipants();
+  renderStepList();
+  $('#totIdx').textContent = STEPS.length;
+  $('#prevBtn').addEventListener('click', () => { stopAuto(); prev(); });
+  $('#nextBtn').addEventListener('click', () => { stopAuto(); next(); });
+  $('#resetBtn').addEventListener('click', reset);
+  $('#autoBtn').addEventListener('click', toggleAuto);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stopAuto(); next(); }
+    else if (e.key === 'ArrowLeft') { stopAuto(); prev(); }
+    else if (e.key === 'Home') { reset(); }
+    else if (e.key === 'a' || e.key === 'A') { toggleAuto(); }
+  });
+
+  goTo(0);
+}
+
+init();
+</script>
+</body>
+</html>
