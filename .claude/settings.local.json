@@ -81,7 +81,8 @@
       "Bash(python3 *)",
       "Bash(grep -E '\\(__pycache__|\\\\.pyc$\\)')",
       "Bash(bash -n gateway/run.sh)",
-      "Bash(open /Users/dongjunpark/github/agentic-ai-proxy/gateway/sequence.html)"
+      "Bash(open /Users/dongjunpark/github/agentic-ai-proxy/gateway/sequence.html)",
+      "Bash(/Users/dongjunpark/github/agentic-ai-proxy/gateway/.venv/bin/mitmdump --version)"
     ]
   }
 }
