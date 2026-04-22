@@ -793,11 +793,13 @@ function renderStepList() {
     }
     const op = arrowOp(s.kind);
     const kindCls = `kind-${s.kind}`;
+    const fromName = participantName(s.from);
+    const toName = participantName(s.to);
     let arrowHtml;
     if (s.kind === 'self') {
-      arrowHtml = `<span class="src">${s.from}</span><span class="op">${op}</span><span class="src">self</span>`;
+      arrowHtml = `<span class="src">${fromName}</span><span class="op">${op}</span><span class="src">self</span>`;
     } else {
-      arrowHtml = `<span class="src">${s.from}</span><span class="op">${op}</span><span class="dst">${s.to}</span>`;
+      arrowHtml = `<span class="src">${fromName}</span><span class="op">${op}</span><span class="dst">${toName}</span>`;
     }
     html += `
       <div class="step ${kindCls}" data-idx="${i}">
