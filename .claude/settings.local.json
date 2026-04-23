@@ -87,7 +87,8 @@
       "Bash(scutil *)",
       "Bash(security find-certificate *)",
       "Bash(security trust-settings-export *)",
-      "Bash(plutil -p /tmp/trust_export.plist)"
+      "Bash(plutil -p /tmp/trust_export.plist)",
+      "Bash(openssl x509 *)"
     ]
   }
 }
