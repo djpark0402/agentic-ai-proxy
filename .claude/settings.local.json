@@ -91,7 +91,9 @@
       "Bash(openssl x509 *)",
       "Bash(networksetup *)",
       "Bash(route get *)",
-      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/install-client.sh)"
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/install-client.sh)",
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/install-client-code.sh)",
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/uninstall-client-code.sh)"
     ]
   }
 }
