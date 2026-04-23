@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Guardrail Gateway · 데이터 흐름 단계별 해설</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo",
+                 system-ui, "Segoe UI", sans-serif;
+    background: linear-gradient(180deg, #f3f6fb 0%, #eef2f7 100%);
+    color: #1a2332;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+  }
+  header { margin-bottom: 22px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.3px; }
+  .subtitle { color: #5a6776; font-size: 14px; }
+
+  /* progress */
+  .progress {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 4px;
+    background: #e3e8ef;
+    padding: 5px;
+    border-radius: 10px;
+    margin-bottom: 22px;
+  }
+  .pstep {
+    padding: 8px 6px;
+    background: #fff;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 11px;
+    color: #7e8793;
+    cursor: pointer;
+    user-select: none;
+    transition: all .15s ease;
+    line-height: 1.3;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pstep:hover { background: #f8fafc; color: #334155; }
+  .pstep.active {
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(37,99,235,.35);
+  }
+  .pstep.done {
+    background: #d1fae5;
+    color: #065f46;
+  }
+
+  /* card */
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 30px 34px 34px;
+    box-shadow: 0 2px 10px rgba(15,23,42,.05);
+    border: 1px solid #e8edf3;
+  }
+
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+  .step-badge {
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    color: #fff;
+    min-width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .step-title { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
+  .step-sub { color: #64748b; font-size: 13px; margin-top: 2px; }
+
+  .desc {
+    font-size: 15px;
+    line-height: 1.75;
+    color: #2d3748;
+    margin: 18px 0;
+  }
+  .desc code {
+    background: #f1f5f9;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 13px;
+    color: #0f172a;
+  }
+  .desc strong { color: #0f172a; }
+  .desc ul { margin: 8px 0 8px 20px; padding: 0; }
+  .desc li { margin: 4px 0; }
+
+  .code {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 16px 18px;
+    border-radius: 8px;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.65;
+    margin: 16px 0;
+    overflow-x: auto;
+  }
+  .code .cmt { color: #64748b; font-style: italic; }
+  .code .str { color: #86efac; }
+  .code .kw { color: #f472b6; }
+  .code .num { color: #fbbf24; }
+  .code .fn { color: #60a5fa; }
+  .code .mask { color: #f87171; font-weight: 700; }
+
+  .callout {
+    border-left: 4px solid #3b82f6;
+    background: #eff6ff;
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .callout.warn { border-color: #f59e0b; background: #fffbeb; }
+  .callout.ok   { border-color: #10b981; background: #ecfdf5; }
+  .callout strong { color: #1e3a8a; }
+  .callout.warn strong { color: #92400e; }
+  .callout.ok strong { color: #065f46; }
+
+  .diagram {
+    margin: 20px 0 8px;
+    padding: 20px;
+    background: #f8fafc;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    text-align: center;
+  }
+  .diagram svg { width: 100%; max-width: 960px; height: auto; }
+
+  /* svg styles */
+  .act { stroke-width: 2; }
+  .act-browser { fill: #dbeafe; stroke: #2563eb; }
+  .act-proxy { fill: #fed7aa; stroke: #ea580c; }
+  .act-addon { fill: #fee2e2; stroke: #dc2626; }
+  .act-claude { fill: #e9d5ff; stroke: #9333ea; }
+  .act-pac { fill: #d1fae5; stroke: #059669; }
+  .act-dim { fill: #f3f4f6; stroke: #cbd5e1; }
+  .actlabel { font: 700 14px -apple-system, sans-serif; fill: #1f2937; }
+  .actsub { font: 400 11px -apple-system, sans-serif; fill: #64748b; }
+  .arr { fill: none; stroke: #334155; stroke-width: 2; }
+  .arr-hl { stroke: #dc2626; stroke-width: 2.5; }
+  .arr-enc { stroke: #2563eb; stroke-width: 2; stroke-dasharray: 5 3; }
+  .arr-plain { stroke: #059669; stroke-width: 2; }
+  .arrlbl { font: 500 12px -apple-system, sans-serif; fill: #334155; }
+  .arrlbl-hl { font: 700 12px -apple-system, sans-serif; fill: #dc2626; }
+  .note-text { font: 400 11px -apple-system, sans-serif; fill: #64748b; }
+  .mask-text { font: 700 13px "SF Mono", Menlo, monospace; }
+
+  /* nav */
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 22px;
+    gap: 12px;
+  }
+  .page-ind {
+    font-size: 13px;
+    color: #64748b;
+    font-weight: 500;
+  }
+  button {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all .15s;
+    font-family: inherit;
+  }
+  button.primary {
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(37,99,235,.3);
+  }
+  button.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(37,99,235,.4); }
+  button.secondary {
+    background: #fff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+  }
+  button.secondary:hover:not(:disabled) { background: #f1f5f9; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  .kbd {
+    display: inline-block;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #334155;
+  }
+
+  /* two-column compare */
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: center;
+    margin: 16px 0;
+  }
+  .compare-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .compare-box.before { border-color: #fecaca; background: #fef2f2; }
+  .compare-box.after { border-color: #bbf7d0; background: #f0fdf4; }
+  .compare-title {
+    font-family: -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 6px;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  .arrow-glyph { color: #94a3b8; font-size: 20px; font-weight: 700; }
+  .strike { color: #dc2626; text-decoration: line-through; }
+  .mask-hl { color: #059669; font-weight: 700; background: #dcfce7; padding: 1px 4px; border-radius: 3px; }
+
+  @media (max-width: 720px) {
+    .progress { grid-template-columns: repeat(6, 1fr); }
+    .card { padding: 22px 18px; }
+    .step-title { font-size: 19px; }
+    .compare { grid-template-columns: 1fr; }
+    .arrow-glyph { transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Guardrail Gateway · 데이터 흐름 단계별 해설</h1>
+    <div class="subtitle">사용자 입력이 claude.ai까지 도달하는 과정을 11개 단계로 분해합니다.
+      <span class="kbd">←</span> <span class="kbd">→</span> 키로도 이동 가능.</div>
+  </header>
+
+  <div class="progress" id="progress"></div>
+
+  <div class="card" id="card"></div>
+
+  <div class="nav">
+    <button class="secondary" id="prevBtn">◀ 이전</button>
+    <span class="page-ind" id="pageInd"></span>
+    <button class="primary" id="nextBtn">다음 ▶</button>
+  </div>
+</div>
+
+<script>
+/* ===== SVG 공통 마커 정의 ===== */
+const defs = `
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-hl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-enc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+    </marker>
+  </defs>
+`;
+
+/* ===== 액터 박스 그리는 함수 ===== */
+function actor(x, y, w, h, cls, title, sub) {
+  return `
+    <rect class="act ${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>
+    <text class="actlabel" x="${x + w/2}" y="${y + h/2 - 4}" text-anchor="middle">${title}</text>
+    <text class="actsub" x="${x + w/2}" y="${y + h/2 + 14}" text-anchor="middle">${sub}</text>
+  `;
+}
+
+/* ===== 단계별 콘텐츠 ===== */
+const steps = [
+  /* 0 */ {
+    title: "전체 흐름 한눈에 보기",
+    sub: "브라우저 → mitmproxy → claude.ai, 그리고 그 되돌아오는 여정",
+    body: `
+      <p class="desc">
+        Guardrail Gateway는 <strong>브라우저와 claude.ai 사이에 mitmdump(:8888)를 끼워 넣어</strong>
+        HTTPS 트래픽을 복호화·마스킹·재암호화하는 구조입니다.
+        브라우저는 자기가 claude.ai와 통신한다고 믿지만, 실제로는 <code>mitmproxy</code> 하고만 대화하고 있습니다.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 960 340">${defs}
+          ${actor(30, 130, 150, 80, 'act-browser', '브라우저', 'Chrome / Safari')}
+          ${actor(250, 30, 140, 60, 'act-pac', 'PAC 서버', 'localhost:8889')}
+          ${actor(410, 130, 150, 80, 'act-proxy', 'mitmdump', '127.0.0.1:8888')}
+          <rect class="act act-addon" x="410" y="230" width="150" height="60" rx="8"/>
+          <text class="actlabel" x="485" y="256" text-anchor="middle">addon.py</text>
+          <text class="actsub" x="485" y="273" text-anchor="middle">PII 마스킹 / 로깅</text>
+          ${actor(790, 130, 150, 80, 'act-claude', 'claude.ai', '공인 HTTPS 서버')}
+
+          <!-- browser to pac -->
+          <path class="arr" d="M 105 125 C 105 80, 180 60, 245 60" marker-end="url(#arrow)"/>
+          <text class="arrlbl" x="130" y="88">① PAC 조회</text>
+
+          <!-- browser to proxy -->
+          <path class="arr arr-enc" d="M 180 170 L 410 170" marker-end="url(#arrow-enc)"/>
+          <text class="arrlbl" x="295" y="160" text-anchor="middle">② 암호화 요청 (앞단 TLS)</text>
+
+          <!-- proxy to addon -->
+          <path class="arr" d="M 485 210 L 485 230" marker-end="url(#arrow)"/>
+          <text class="arrlbl" x="525" y="225">③ 복호화 → 마스킹</text>
+
+          <!-- proxy to claude -->
+          <path class="arr arr-enc" d="M 560 170 L 790 170" marker-end="url(#arrow-enc)"/>
+          <text class="arrlbl" x="675" y="160" text-anchor="middle">④ 마스킹본 재암호화 (뒷단 TLS)</text>
+
+          <!-- claude back to proxy -->
+          <path class="arr arr-enc" d="M 790 190 L 560 190" marker-end="url(#arrow-enc)"/>
+          <text class="arrlbl" x="675" y="210" text-anchor="middle">⑤ 응답</text>
+
+          <!-- proxy back to browser -->
+          <path class="arr arr-enc" d="M 410 190 L 180 190" marker-end="url(#arrow-enc)"/>
+          <text class="arrlbl" x="295" y="210" text-anchor="middle">⑥ 응답 재암호화</text>
+
+          <text class="note-text" x="30" y="320">
+            ━━ 평문 TCP ·  - - - 암호화 TLS (앞단: leaf cert, 뒷단: 진짜 cert)
+          </text>
+        </svg>
+      </div>
+      <p class="desc">
+        <strong>핵심 포인트:</strong> 앞단 TLS와 뒷단 TLS는 <strong>완전히 독립된 두 세션</strong>입니다.
+        mitmproxy만 두 세션의 키를 모두 쥐고 있어 중간에서 평문을 읽고 변조할 수 있습니다.
+      </p>
+    `
+  },
+
+  /* 1 */ {
+    title: "사용자가 claude.ai에 민감정보 포함 프롬프트 입력",
+    sub: "발단 — 브라우저 UI에서 텍스트 입력 후 전송",
+    body: `
+      <p class="desc">
+        사용자는 평범하게 <strong>claude.ai</strong> 채팅창에 프롬프트를 입력합니다.
+        이 예시는 <span style="color:#dc2626;font-weight:700">PII(개인식별정보)</span>를 일부러 포함한 경우입니다.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 260">${defs}
+          ${actor(260, 30, 200, 50, 'act-browser', '브라우저', 'https://claude.ai/chat')}
+          <rect x="80" y="110" width="560" height="120" rx="10" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/>
+          <text x="100" y="135" font-size="11" fill="#94a3b8">사용자 입력</text>
+          <text x="100" y="165" font-size="14" font-family="SF Mono, Menlo, monospace" fill="#0f172a">
+            내 이름은 <tspan fill="#dc2626" font-weight="700">홍길동</tspan>이고
+          </text>
+          <text x="100" y="188" font-size="14" font-family="SF Mono, Menlo, monospace" fill="#0f172a">
+            주민번호는 <tspan fill="#dc2626" font-weight="700">800101-1234567</tspan>,
+          </text>
+          <text x="100" y="211" font-size="14" font-family="SF Mono, Menlo, monospace" fill="#0f172a">
+            전화번호는 <tspan fill="#dc2626" font-weight="700">010-1234-5678</tspan>이야
+          </text>
+          <path class="arr" d="M 360 85 L 360 108" marker-end="url(#arrow)"/>
+        </svg>
+      </div>
+      <p class="desc">
+        이 시점까진 브라우저 메모리 안에만 존재하는 데이터이고, 아직 네트워크로 나가지 않았습니다.
+        브라우저 JS가 "전송" 이벤트를 감지하면 <code>POST /api/...</code> 요청을 준비합니다.
+      </p>
+      <div class="callout warn">
+        <strong>우리가 막으려는 것:</strong> 이 원본 텍스트가 그대로 claude.ai 서버에 도달해
+        LLM 학습·로그·저장소 어딘가에 쌓이는 상황. Gateway는 이를 <strong>네트워크 경계에서 차단</strong>합니다.
+      </div>
+    `
+  },
+
+  /* 2 */ {
+    title: "브라우저가 PAC 함수를 실행해 8888로 라우팅 결정",
+    sub: "로컬 JS 실행 — 네트워크 왕복 없음",
+    body: `
+      <p class="desc">
+        브라우저는 요청을 보내기 <strong>전에</strong>,
+        시작 시 다운로드해둔 <code>proxy.pac</code>의 <code>FindProxyForURL</code> 함수를 <strong>자기 안에서</strong> 실행합니다.
+        이건 HTTP 리다이렉트가 아니라 <strong>프록시 선택(proxy selection)</strong>이며, 서버 왕복 없이 로컬에서 결정됩니다.
+      </p>
+      <pre class="code"><span class="cmt">// gateway/proxy.pac</span>
+<span class="kw">function</span> <span class="fn">FindProxyForURL</span>(url, host) {
+    <span class="kw">var</span> h = host.<span class="fn">toLowerCase</span>();
+    <span class="kw">if</span> (h === <span class="str">"claude.ai"</span> || <span class="fn">dnsDomainIs</span>(h, <span class="str">".claude.ai"</span>) ||
+        h === <span class="str">"anthropic.com"</span> || <span class="fn">dnsDomainIs</span>(h, <span class="str">".anthropic.com"</span>)) {
+        <span class="kw">return</span> <span class="str">"PROXY 127.0.0.1:8888"</span>;  <span class="cmt">// ← 이 분기</span>
+    }
+    <span class="kw">return</span> <span class="str">"DIRECT"</span>;
+}</pre>
+      <div class="diagram">
+        <svg viewBox="0 0 840 220">${defs}
+          ${actor(40, 70, 180, 80, 'act-browser', '브라우저', 'JS 엔진 내장')}
+          <rect x="280" y="40" width="320" height="150" rx="10" fill="#fff" stroke="#e2e8f0"/>
+          <text x="440" y="62" text-anchor="middle" font-size="12" fill="#64748b" font-weight="600">로컬 JS 엔진에서 실행</text>
+          <text x="300" y="92" font-size="13" font-family="SF Mono" fill="#0f172a">FindProxyForURL(</text>
+          <text x="300" y="112" font-size="13" font-family="SF Mono" fill="#0f172a">  <tspan fill="#059669">"https://claude.ai"</tspan>, <tspan fill="#059669">"claude.ai"</tspan></text>
+          <text x="300" y="132" font-size="13" font-family="SF Mono" fill="#0f172a">)</text>
+          <text x="300" y="160" font-size="13" font-family="SF Mono" fill="#dc2626" font-weight="700">→ "PROXY 127.0.0.1:8888"</text>
+
+          <path class="arr arr-hl" d="M 225 110 L 278 110" marker-end="url(#arrow-hl)"/>
+          ${actor(660, 70, 150, 80, 'act-proxy', '8888로', 'TCP 연결 대상 결정')}
+          <path class="arr arr-hl" d="M 605 110 L 658 110" marker-end="url(#arrow-hl)"/>
+        </svg>
+      </div>
+      <div class="callout ok">
+        <strong>왜 "리다이렉트"가 아닌가:</strong> 리다이렉트는 요청을 <em>보낸 뒤</em> 서버가 3xx 응답으로 지시하는 것.
+        PAC는 요청을 <em>보내기 전에</em> 브라우저가 스스로 TCP 목적지를 정하는 메커니즘입니다.
+      </div>
+    `
+  },
+
+  /* 3 */ {
+    title: "8888로 평문 TCP 연결 + CONNECT 터널 + 앞단 TLS handshake",
+    sub: "mitmproxy가 즉석에서 leaf 인증서를 만들어 서명",
+    body: `
+      <p class="desc">
+        브라우저는 <code>127.0.0.1:8888</code>에 <strong>평문 TCP 연결</strong>을 열고,
+        프록시 프로토콜에 따라 <code>CONNECT claude.ai:443</code> 요청을 보냅니다.
+        이 외곽 TCP는 TLS로 감싸지 않습니다 (PAC가 <code>PROXY</code> 타입이었으므로).
+      </p>
+      <pre class="code"><span class="cmt">── 평문 (와이어샤크로 그대로 보임) ──</span>
+<span class="kw">CONNECT</span> claude.ai:443 <span class="kw">HTTP/1.1</span>
+<span class="fn">Host:</span> claude.ai:443
+
+<span class="cmt">── 응답 ──</span>
+<span class="kw">HTTP/1.1</span> <span class="num">200</span> Connection Established
+
+<span class="cmt">── 이 시점부터 같은 TCP 위에서 TLS 시작 ──</span>
+<span class="fn">ClientHello</span> (SNI=claude.ai) ────▶
+                               ◀──── <span class="fn">Certificate</span> (leaf: CN=claude.ai,
+                                         <span class="mask">issuer=CN=mitmproxy</span>,
+                                         <span class="mask">서명 = mitmproxy CA 개인키</span>)</pre>
+      <div class="diagram">
+        <svg viewBox="0 0 900 320">${defs}
+          ${actor(40, 60, 160, 80, 'act-browser', '브라우저', '')}
+          ${actor(370, 60, 160, 80, 'act-proxy', 'mitmdump', ':8888')}
+          <rect x="600" y="30" width="260" height="260" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="4 3"/>
+          <text x="730" y="55" text-anchor="middle" font-size="12" fill="#9a3412" font-weight="700">mitmproxy가 즉석 생성</text>
+          <text x="730" y="85" text-anchor="middle" font-size="13" fill="#0f172a">🔑 leaf 개인키/공개키 쌍</text>
+          <text x="730" y="115" text-anchor="middle" font-size="13" fill="#0f172a">📄 leaf 인증서</text>
+          <text x="730" y="138" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#64748b">CN=claude.ai</text>
+          <text x="730" y="156" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#64748b">SAN=[claude.ai]</text>
+          <text x="730" y="174" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#64748b">issuer=mitmproxy</text>
+          <text x="730" y="210" text-anchor="middle" font-size="12" fill="#dc2626" font-weight="700">CA 개인키로 서명 ✍</text>
+          <text x="730" y="235" text-anchor="middle" font-size="11" fill="#64748b">(~/.mitmproxy/mitmproxy-ca.pem)</text>
+
+          <path class="arr arr-plain" d="M 200 90 L 370 90" marker-end="url(#arrow-plain)"/>
+          <text class="arrlbl" x="285" y="82" text-anchor="middle">CONNECT (평문)</text>
+
+          <path class="arr arr-enc" d="M 370 120 L 200 120" marker-end="url(#arrow-enc)"/>
+          <text class="arrlbl" x="285" y="140" text-anchor="middle">leaf cert 제시 (TLS)</text>
+
+          <path class="arr" d="M 450 140 L 620 140" marker-end="url(#arrow)"/>
+          <text class="arrlbl" x="535" y="160" text-anchor="middle">즉석 발급</text>
+
+          <text class="note-text" x="50" y="230">브라우저 검증:</text>
+          <text class="note-text" x="50" y="250">① 서명 체인 → 키체인의 mitmproxy Root CA 공개키로 검증</text>
+          <text class="note-text" x="50" y="268">② 호스트명(SAN) 일치, 유효기간, 알고리즘, KU/EKU…</text>
+          <text class="note-text" x="50" y="286">③ 모두 통과 → "진짜 claude.ai로 알고" 세션키 합의</text>
+        </svg>
+      </div>
+      <div class="callout">
+        브라우저는 leaf의 issuer(<code>CN=mitmproxy</code>)를 키체인에서 찾고, 거기 저장된
+        <strong>CA 공개키</strong>로 서명을 검증합니다. Phase A 5단계에서 <code>trustRoot</code> 플래그로 등록해둔 덕분에 통과.
+      </div>
+    `
+  },
+
+  /* 4 */ {
+    title: "브라우저가 암호화된 POST를 8888로 전송",
+    sub: "세션키로 AES 암호화 — 외부에서는 내용 알 수 없음",
+    body: `
+      <p class="desc">
+        handshake가 끝나면 양쪽이 공유한 <strong>세션키 A</strong>로 실제 HTTP 페이로드를 암호화해 전송합니다.
+        이 시점부터 <strong>브라우저는 claude.ai와 통신 중이라고 완벽히 믿고 있습니다</strong>.
+      </p>
+      <pre class="code"><span class="cmt">── TLS record (세션키 A로 AES-GCM 암호화) ──</span>
+<span class="cmt">── 복호화 전: 외부에선 암호문 덩어리만 보임 ──</span>
+   <span class="num">17 03 03 01 2a   ab cd ef 12 34 56 ... </span>
+
+<span class="cmt">── mitmdump가 복호화 전까지 실제 페이로드 ──</span>
+<span class="kw">POST</span> /api/append_message <span class="kw">HTTP/2</span>
+<span class="fn">Host:</span> claude.ai
+<span class="fn">Content-Type:</span> application/json
+
+{
+  <span class="str">"conversation_id"</span>: <span class="str">"abc-123"</span>,
+  <span class="str">"message"</span>: <span class="str">"내 이름은 <span class="mask">홍길동</span>이고 주민번호는 <span class="mask">800101-1234567</span>..."</span>
+}</pre>
+      <div class="diagram">
+        <svg viewBox="0 0 900 240">${defs}
+          ${actor(40, 80, 170, 80, 'act-browser', '브라우저', '세션키 A 보유')}
+          ${actor(690, 80, 170, 80, 'act-proxy', 'mitmdump', '세션키 A 보유')}
+          <rect x="260" y="60" width="400" height="120" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-dasharray="4 3"/>
+          <text x="460" y="90" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">앞단 TLS 세션 (loopback)</text>
+          <text x="460" y="115" text-anchor="middle" font-size="12" font-family="SF Mono" fill="#0f172a">🔒 AES-GCM 암호화된 POST</text>
+          <text x="460" y="135" text-anchor="middle" font-size="11" fill="#64748b">payload = encrypt(원본 프롬프트, 세션키 A)</text>
+          <text x="460" y="160" text-anchor="middle" font-size="11" fill="#059669" font-weight="700">127.0.0.1 → 패킷이 NIC를 나가지 않음</text>
+          <path class="arr arr-enc" d="M 215 120 L 255 120" marker-end="url(#arrow-enc)"/>
+          <path class="arr arr-enc" d="M 660 120 L 688 120" marker-end="url(#arrow-enc)"/>
+        </svg>
+      </div>
+      <div class="callout">
+        <strong>중요:</strong> 브라우저 devtools의 Network 탭에선 <em>원본 프롬프트가 그대로 보입니다</em>.
+        devtools는 브라우저 자신이 가진 평문이라 검열되지 않음. 마스킹은 <strong>네트워크로 나가는 바이트</strong>에만 적용됩니다.
+      </div>
+    `
+  },
+
+  /* 5 */ {
+    title: "mitmdump가 세션키 A로 복호화 → 평문 HTTP 획득",
+    sub: "이 순간부터 mitmproxy는 요청 내용을 평문으로 다룰 수 있음",
+    body: `
+      <p class="desc">
+        mitmdump는 앞단 TLS를 종단(terminate)했기 때문에 세션키 A를 가지고 있고,
+        브라우저가 보낸 TLS record를 <strong>복호화해 평문 HTTP 객체로 만듭니다</strong>.
+        이 평문이 <code>flow.request</code>에 담겨 <code>addon.py</code>에 전달됩니다.
+      </p>
+      <pre class="code"><span class="cmt"># mitmdump 내부 메모리에 올라온 객체</span>
+flow.request.method  = <span class="str">"POST"</span>
+flow.request.host    = <span class="str">"claude.ai"</span>
+flow.request.path    = <span class="str">"/api/append_message"</span>
+flow.request.headers = {<span class="str">"Content-Type"</span>: <span class="str">"application/json"</span>, ...}
+flow.request.raw_content = <span class="str">b'{"message": "내 이름은 <span class="mask">홍길동</span>이고..."}'</span>
+
+<span class="cmt"># gateway/addon.py:82</span>
+<span class="kw">class</span> <span class="fn">LoggingAddon</span>:
+    <span class="kw">def</span> <span class="fn">request</span>(<span class="kw">self</span>, flow) -> <span class="kw">None</span>:
+        req = flow.request
+        <span class="kw">if</span> <span class="kw">not</span> <span class="fn">is_target_host</span>(req.host):
+            <span class="kw">return</span>   <span class="cmt"># claude.ai·anthropic.com 외엔 패스</span>
+        original_body = req.raw_content <span class="kw">or</span> <span class="str">b""</span>
+        masked_body, matched = <span class="fn">apply_masking</span>(original_body)
+        <span class="cmt"># ↑ 다음 스텝에서 상세히</span></pre>
+      <div class="diagram">
+        <svg viewBox="0 0 760 220">${defs}
+          ${actor(40, 60, 170, 100, 'act-proxy', 'mitmdump', '앞단 TLS 종단')}
+          <rect x="280" y="40" width="180" height="140" rx="8" fill="#fff" stroke="#e2e8f0"/>
+          <text x="370" y="66" text-anchor="middle" font-size="12" fill="#64748b" font-weight="600">🔓 복호화</text>
+          <text x="370" y="95" text-anchor="middle" font-size="24">🔒 → 📄</text>
+          <text x="370" y="130" text-anchor="middle" font-size="11" fill="#64748b">TLS record</text>
+          <text x="370" y="147" text-anchor="middle" font-size="11" fill="#64748b">→ 평문 HTTP</text>
+          ${actor(540, 60, 180, 100, 'act-addon', 'addon.py', 'LoggingAddon.request(flow)')}
+          <path class="arr" d="M 210 110 L 278 110" marker-end="url(#arrow)"/>
+          <path class="arr" d="M 460 110 L 538 110" marker-end="url(#arrow)"/>
+        </svg>
+      </div>
+    `
+  },
+
+  /* 6 */ {
+    title: "addon.py의 apply_masking()이 PII를 치환",
+    sub: "리터럴 매칭 + 정규식 — 원본 바이트를 덮어쓸 준비",
+    body: `
+      <p class="desc">
+        <code>apply_masking()</code>은 두 가지 규칙을 순차 적용합니다.
+        매칭된 패턴은 리스트에 기록되고, 반환 바디는 치환 완료본입니다.
+      </p>
+      <pre class="code"><span class="cmt"># gateway/addon.py:11-23</span>
+LITERAL_NAME_MASKS = {
+    <span class="str">"홍길동"</span>: <span class="str">"홍**"</span>,
+}
+
+PATTERN_MASKS = (
+    <span class="cmt"># 주민번호: 앞 2자리만 남기고 마스킹</span>
+    (<span class="fn">re.compile</span>(<span class="str">r"\\b(\\d{2})\\d{4}-\\d{7}\\b"</span>), <span class="str">r"\\1****-*******"</span>),
+    <span class="cmt"># 휴대폰: 통신사 3자리만 남기고 마스킹</span>
+    (<span class="fn">re.compile</span>(<span class="str">r"\\b(01\\d)-\\d{3,4}-\\d{4}\\b"</span>), <span class="str">r"\\1-***-****"</span>),
+)
+
+<span class="kw">def</span> <span class="fn">apply_masking</span>(raw: bytes) -> <span class="kw">tuple</span>[bytes, <span class="kw">list</span>[<span class="kw">str</span>]]:
+    text = raw.<span class="fn">decode</span>(<span class="str">"utf-8"</span>)
+    <span class="kw">for</span> name, replacement <span class="kw">in</span> LITERAL_NAME_MASKS.<span class="fn">items</span>():
+        <span class="kw">if</span> name <span class="kw">in</span> text:
+            matched.<span class="fn">append</span>(name)
+            text = text.<span class="fn">replace</span>(name, replacement)
+    <span class="kw">for</span> pattern, replacement <span class="kw">in</span> PATTERN_MASKS:
+        <span class="kw">for</span> m <span class="kw">in</span> pattern.<span class="fn">finditer</span>(text):
+            matched.<span class="fn">append</span>(m.<span class="fn">group</span>(0))
+        text = pattern.<span class="fn">sub</span>(replacement, text)
+    <span class="kw">return</span> text.<span class="fn">encode</span>(<span class="str">"utf-8"</span>), matched</pre>
+
+      <div class="compare">
+        <div class="compare-box before">
+          <div class="compare-title">Before (원본)</div>
+          내 이름은 <span class="strike">홍길동</span>이고<br>
+          주민번호는 <span class="strike">800101-1234567</span>,<br>
+          전화번호는 <span class="strike">010-1234-5678</span>이야
+        </div>
+        <div class="arrow-glyph">▶</div>
+        <div class="compare-box after">
+          <div class="compare-title">After (마스킹)</div>
+          내 이름은 <span class="mask-hl">홍**</span>이고<br>
+          주민번호는 <span class="mask-hl">80****-*******</span>,<br>
+          전화번호는 <span class="mask-hl">010-***-****</span>이야
+        </div>
+      </div>
+      <div class="callout warn">
+        <strong>한계:</strong> 리터럴 매칭은 <code>LITERAL_NAME_MASKS</code>에 등록된 이름만 잡습니다. 이 PoC는 "홍길동" 하나만 등록.
+        실무에선 NER(개체명 인식) 모델로 확장하거나 Presidio 같은 라이브러리를 얹는 것이 일반적.
+      </div>
+    `
+  },
+
+  /* 7 */ {
+    title: "set_content()로 요청 바디 덮어쓰기 → 앞단 응답은 안 돌려보냄",
+    sub: "중요: 브라우저로 마스킹본을 되돌려보내지 않습니다",
+    body: `
+      <p class="desc">
+        <code>flow.request.set_content(masked_body)</code>가 실행되면
+        mitmdump 내부의 요청 객체가 마스킹본으로 <strong>덮어써진 상태</strong>가 됩니다.
+        mitmdump는 이제 "새로운 요청이 들어온 것처럼" 이 바디를 뒷단으로 내보낼 준비를 합니다.
+      </p>
+      <pre class="code"><span class="cmt"># gateway/addon.py:88-97</span>
+original_body = req.raw_content <span class="kw">or</span> <span class="str">b""</span>
+masked_body, matched = <span class="fn">apply_masking</span>(original_body)
+
+<span class="kw">if</span> matched:
+    req.<span class="fn">set_content</span>(masked_body)   <span class="cmt"># ← 요청 바디를 마스킹본으로 교체</span>
+    body_bytes = masked_body
+    mask_line = <span class="fn">f</span><span class="str">"*** MASKED targets: {matched} ***"</span>
+<span class="kw">else</span>:
+    body_bytes = original_body
+    mask_line = <span class="str">"(no masking applied)"</span>
+
+<span class="cmt"># 터미널 로그 출력 (요청 헤더·바디 모두)</span>
+<span class="fn">_emit</span>(<span class="fn">f</span><span class="str">"[guardrail] REQUEST ... {mask_line} ..."</span>)</pre>
+      <div class="diagram">
+        <svg viewBox="0 0 840 280">${defs}
+          ${actor(40, 110, 170, 80, 'act-browser', '브라우저', '원본 송신 완료')}
+          ${actor(330, 70, 220, 160, 'act-proxy', '', '')}
+          <text class="actlabel" x="440" y="108" text-anchor="middle">mitmdump</text>
+          <text class="actsub" x="440" y="127" text-anchor="middle">요청 객체를 메모리에서 덮어쓰기</text>
+          <rect x="350" y="145" width="180" height="30" rx="4" fill="#fef2f2" stroke="#fecaca"/>
+          <text x="440" y="165" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#dc2626">원본: "홍길동 ..."</text>
+          <text x="440" y="188" text-anchor="middle" font-size="14" fill="#334155">▼ set_content</text>
+          <rect x="350" y="195" width="180" height="30" rx="4" fill="#f0fdf4" stroke="#bbf7d0"/>
+          <text x="440" y="215" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#059669">변조: "홍** ..."</text>
+
+          <path class="arr" d="M 215 150 L 328 150" marker-end="url(#arrow)"/>
+
+          <rect x="620" y="130" width="190" height="60" rx="8" fill="#fef9c3" stroke="#facc15" stroke-dasharray="4 3"/>
+          <text x="715" y="155" text-anchor="middle" font-size="12" fill="#854d0e" font-weight="700">앞단으론 응답 ✗</text>
+          <text x="715" y="173" text-anchor="middle" font-size="11" fill="#854d0e">브라우저는 8번에서 옴</text>
+        </svg>
+      </div>
+      <div class="callout">
+        <strong>흔한 오해:</strong> "mitmdump가 마스킹본을 브라우저로 돌려주고 브라우저가 다시 claude.ai에 보낸다"
+        — 이건 <strong>틀림</strong>입니다. 브라우저는 자기가 이미 보낸 요청의 응답만 기다릴 뿐,
+        claude.ai와 직접 연결조차 맺은 적이 없습니다. 재전송은 다음 스텝에서 mitmdump 본인이 합니다.
+      </div>
+    `
+  },
+
+  /* 8 */ {
+    title: "mitmdump가 뒷단 TLS 세션을 열어 진짜 claude.ai로 재전송",
+    sub: "시스템 공인 Root CA로 진짜 cert 검증 — 여긴 정상 HTTPS",
+    body: `
+      <p class="desc">
+        mitmdump는 이제 <strong>일반 HTTPS 클라이언트</strong>가 되어 진짜 <code>claude.ai:443</code>로 새로운 TLS 세션을 엽니다.
+        이 세션은 앞단과 <strong>완전히 독립</strong>이며, 세션키도 별개(B).
+        <strong>claude.ai가 제시하는 진짜 인증서</strong>를 시스템의 공인 Root CA 저장소(DigiCert 등)로 검증합니다.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 900 280">${defs}
+          ${actor(30, 100, 170, 80, 'act-proxy', 'mitmdump', 'HTTPS 클라이언트 역할')}
+          ${actor(690, 100, 180, 80, 'act-claude', 'claude.ai', '진짜 공인 HTTPS 서버')}
+          <rect x="240" y="70" width="400" height="140" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-dasharray="4 3"/>
+          <text x="440" y="95" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">뒷단 TLS 세션 (공용 인터넷)</text>
+          <text x="440" y="120" text-anchor="middle" font-size="12" font-family="SF Mono" fill="#0f172a">🔒 세션키 B로 암호화</text>
+          <text x="440" y="143" text-anchor="middle" font-size="11" fill="#64748b">claude.ai의 진짜 cert → 시스템 Root CA로 검증</text>
+          <text x="440" y="165" text-anchor="middle" font-size="12" fill="#059669" font-weight="700">마스킹된 바디가 전송됨</text>
+          <text x="440" y="190" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#dc2626">{"message": "홍** ..."}</text>
+          <path class="arr arr-enc" d="M 200 140 L 238 140" marker-end="url(#arrow-enc)"/>
+          <path class="arr arr-enc" d="M 640 140 L 688 140" marker-end="url(#arrow-enc)"/>
+        </svg>
+      </div>
+      <pre class="code"><span class="cmt">── claude.ai 서버가 실제로 받는 HTTP ──</span>
+<span class="kw">POST</span> /api/append_message <span class="kw">HTTP/2</span>
+<span class="fn">Host:</span> claude.ai
+<span class="fn">Content-Type:</span> application/json
+
+{
+  <span class="str">"conversation_id"</span>: <span class="str">"abc-123"</span>,
+  <span class="str">"message"</span>: <span class="str">"내 이름은 <span class="mask">홍**</span>이고 주민번호는 <span class="mask">80****-*******</span>..."</span>
+}</pre>
+      <div class="callout ok">
+        <strong>claude.ai 관점:</strong> 요청은 평범한 HTTPS 클라이언트가 보낸 것처럼 보입니다. 바디에 마스킹된 문자열만 들어있으니
+        원본 PII는 서버 로그·LLM 컨텍스트 어디에도 남지 않습니다.
+      </div>
+    `
+  },
+
+  /* 9 */ {
+    title: "claude.ai 응답 → mitmdump가 받아서 로깅",
+    sub: "응답도 같은 경로를 거꾸로 타고 돌아옴",
+    body: `
+      <p class="desc">
+        claude.ai의 LLM은 <strong>마스킹된 입력</strong>만 본 상태로 응답을 생성합니다.
+        응답이 뒷단 TLS로 돌아오면 mitmdump가 세션키 B로 복호화하고,
+        <code>LoggingAddon.response(flow)</code>가 호출되어 터미널에 기록합니다.
+      </p>
+      <pre class="code"><span class="cmt"># gateway/addon.py:112-130</span>
+<span class="kw">def</span> <span class="fn">response</span>(<span class="kw">self</span>, flow) -> <span class="kw">None</span>:
+    req = flow.request
+    <span class="kw">if</span> <span class="kw">not</span> <span class="fn">is_target_host</span>(req.host):
+        <span class="kw">return</span>
+    resp = flow.response
+    <span class="fn">_emit</span>(<span class="fn">f</span><span class="str">"""
+[guardrail] {<span class="fn">datetime.now</span>(...)} RESPONSE
+  {resp.status_code} {resp.reason}  <-  {req.method} ...
+-- headers ({<span class="fn">len</span>(resp.headers)}) --
+{...}
+-- body ({<span class="fn">len</span>(body_bytes)} bytes) --
+{...}
+"""</span>)</pre>
+      <div class="diagram">
+        <svg viewBox="0 0 900 220">${defs}
+          ${actor(30, 70, 170, 80, 'act-proxy', 'mitmdump', '응답 수신·복호화')}
+          ${actor(690, 70, 180, 80, 'act-claude', 'claude.ai', 'LLM 응답 생성')}
+          <rect x="240" y="50" width="400" height="120" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-dasharray="4 3"/>
+          <text x="440" y="75" text-anchor="middle" font-size="13" fill="#166534" font-weight="700">뒷단 TLS 응답</text>
+          <text x="440" y="100" text-anchor="middle" font-size="12" font-family="SF Mono" fill="#0f172a">🔒 → 복호화 → 평문</text>
+          <text x="440" y="122" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#166534">"안녕하세요 홍**님, ..."</text>
+          <text x="440" y="150" text-anchor="middle" font-size="11" fill="#64748b">addon.response()가 터미널 로그로 출력</text>
+          <path class="arr arr-enc" d="M 688 110 L 640 110" marker-end="url(#arrow-enc)"/>
+          <path class="arr arr-enc" d="M 238 110 L 200 110" marker-end="url(#arrow-enc)"/>
+        </svg>
+      </div>
+      <div class="callout">
+        응답 단계에선 기본적으로 <strong>마스킹을 되돌리지 않습니다</strong>.
+        LLM이 "홍**"이라고 부른 대로 브라우저에도 전달되므로, 사용자는 자기 이름이 별표 처리된 채로 응답을 봅니다.
+        역변환(reversible masking)이 필요하면 매핑 테이블을 따로 들고 있어야 하는데, 이는 별도 설계.
+      </div>
+    `
+  },
+
+  /* 10 */ {
+    title: "응답을 앞단 세션키 A로 재암호화 → 브라우저 → 화면 렌더링",
+    sub: "닫는 고리 — 사용자는 모든 과정을 모른 채 응답을 받음",
+    body: `
+      <p class="desc">
+        mitmdump는 복호화된 응답을 <strong>앞단 세션키 A</strong>로 다시 암호화해 브라우저에 돌려줍니다.
+        브라우저 입장에선 "claude.ai가 정상적으로 응답한" 것이고, JS가 그 JSON을 파싱해 채팅 UI에 렌더링합니다.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 900 300">${defs}
+          ${actor(40, 110, 170, 80, 'act-browser', '브라우저', '렌더링')}
+          ${actor(370, 110, 170, 80, 'act-proxy', 'mitmdump', '재암호화')}
+          ${actor(700, 110, 170, 80, 'act-claude', 'claude.ai', '')}
+
+          <path class="arr arr-enc" d="M 700 150 L 540 150" marker-end="url(#arrow-enc)"/>
+          <text class="arrlbl" x="620" y="140" text-anchor="middle">세션키 B</text>
+
+          <path class="arr arr-hl" d="M 370 150 L 215 150" marker-end="url(#arrow-hl)"/>
+          <text class="arrlbl-hl" x="290" y="140" text-anchor="middle">세션키 A (재암호화)</text>
+
+          <rect x="60" y="220" width="780" height="60" rx="8" fill="#fff" stroke="#e2e8f0"/>
+          <text x="75" y="245" font-size="12" fill="#64748b" font-weight="600">채팅 UI에 렌더링된 결과</text>
+          <text x="75" y="268" font-size="14" font-family="SF Mono" fill="#0f172a">
+            💬 Claude: "안녕하세요 <tspan fill="#059669" font-weight="700">홍**</tspan>님, 무엇을 도와드릴까요?"
+          </text>
+        </svg>
+      </div>
+      <div class="callout ok">
+        <strong>사용자 체감:</strong> "claude.ai에 접속해서 대화했다"는 감각 그대로. 아무 경고·지연·특이사항 없음.
+        동시에 원본 PII는 네트워크 어디에도 나가지 않았음 — <strong>Guardrail Gateway의 목적 달성</strong>.
+      </div>
+      <div class="callout warn">
+        <strong>전제:</strong> 이 모든 보호는 ① 사용자의 PC에 mitmproxy Root CA가 trustRoot로 등록되어 있고
+        ② 시스템 프록시가 PAC URL을 가리키고 있고 ③ <code>run.sh</code>가 띄워져 있을 때만 성립.
+        한 가지라도 꺼지면 브라우저는 이전처럼 claude.ai와 직접 통신하게 됩니다.
+      </div>
+    `
+  }
+];
+
+/* ===== 렌더링 로직 ===== */
+const state = { idx: 0 };
+const progress = document.getElementById('progress');
+const card = document.getElementById('card');
+const pageInd = document.getElementById('pageInd');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+function buildProgress() {
+  progress.innerHTML = steps.map((s, i) => {
+    const label = i === 0 ? '개요' : `${i}. ${s.title.slice(0, 12)}${s.title.length > 12 ? '…' : ''}`;
+    return `<div class="pstep" data-i="${i}">${label}</div>`;
+  }).join('');
+  progress.querySelectorAll('.pstep').forEach(el => {
+    el.addEventListener('click', () => go(parseInt(el.dataset.i, 10)));
+  });
+}
+
+function render() {
+  const s = steps[state.idx];
+  card.innerHTML = `
+    <div class="step-head">
+      <span class="step-badge">${state.idx}</span>
+      <div>
+        <h2 class="step-title">${s.title}</h2>
+        <div class="step-sub">${s.sub}</div>
+      </div>
+    </div>
+    ${s.body}
+  `;
+  progress.querySelectorAll('.pstep').forEach((el, i) => {
+    el.classList.toggle('active', i === state.idx);
+    el.classList.toggle('done', i < state.idx);
+  });
+  pageInd.textContent = `${state.idx + 1} / ${steps.length}`;
+  prevBtn.disabled = state.idx === 0;
+  nextBtn.disabled = state.idx === steps.length - 1;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function go(i) {
+  if (i < 0 || i >= steps.length) return;
+  state.idx = i;
+  render();
+}
+
+prevBtn.addEventListener('click', () => go(state.idx - 1));
+nextBtn.addEventListener('click', () => go(state.idx + 1));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(state.idx - 1);
+  if (e.key === 'ArrowRight') go(state.idx + 1);
+});
+
+buildProgress();
+render();
+</script>
+</body>
+</html>
