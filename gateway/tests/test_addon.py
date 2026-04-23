@@ -26,6 +26,50 @@ def test_lookalike_suffix_does_not_match():
     assert is_target_host("evil-anthropic.com") is False
 
 
+def test_chatgpt_com_matches():
+    assert is_target_host("chatgpt.com") is True
+
+
+def test_chatgpt_subdomain_matches():
+    assert is_target_host("api.chatgpt.com") is True
+
+
+def test_openai_com_matches():
+    assert is_target_host("openai.com") is True
+
+
+def test_openai_subdomain_matches():
+    assert is_target_host("api.openai.com") is True
+
+
+def test_gemini_google_com_matches():
+    assert is_target_host("gemini.google.com") is True
+
+
+def test_aistudio_google_com_matches():
+    assert is_target_host("aistudio.google.com") is True
+
+
+def test_generativelanguage_googleapis_com_matches():
+    assert is_target_host("generativelanguage.googleapis.com") is True
+
+
+def test_google_com_alone_does_not_match():
+    assert is_target_host("google.com") is False
+    assert is_target_host("www.google.com") is False
+    assert is_target_host("mail.google.com") is False
+
+
+def test_googleapis_com_alone_does_not_match():
+    assert is_target_host("googleapis.com") is False
+    assert is_target_host("storage.googleapis.com") is False
+
+
+def test_llm_lookalike_suffix_does_not_match():
+    assert is_target_host("evil-chatgpt.com") is False
+    assert is_target_host("notopenai.com") is False
+
+
 def test_host_with_port_matches():
     assert is_target_host("claude.ai:443") is True
 
