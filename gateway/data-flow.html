@@ -331,6 +331,13 @@ const steps = [
         HTTPS 트래픽을 복호화·마스킹·재암호화하는 구조입니다.
         브라우저는 자기가 claude.ai와 통신한다고 믿지만, 실제로는 <code>mitmproxy</code> 하고만 대화하고 있습니다.
       </p>
+      <div class="callout">
+        <strong>앞단·뒷단 둘 다 HTTPS, 단 인증서 출신이 다름:</strong>
+        <ul>
+          <li><strong>앞단</strong> (브라우저 ↔ mitmdump): <span class="mask-hl">사설 CA</span> 기반 HTTPS — 우리가 만든 <code>mitmproxy</code> Root CA 발급 leaf cert</li>
+          <li><strong>뒷단</strong> (mitmdump ↔ claude.ai): <span class="mask-hl">공인 CA</span> 기반 HTTPS — DigiCert 등이 발급한 진짜 claude.ai cert</li>
+        </ul>
+      </div>
       <div class="diagram">
         <svg viewBox="0 0 960 340">${defs}
           ${actor(30, 130, 150, 80, 'act-browser', '브라우저', 'Chrome / Safari')}
@@ -348,6 +355,7 @@ const steps = [
           <!-- browser to proxy -->
           <path class="arr arr-enc" d="M 180 170 L 410 170" marker-end="url(#arrow-enc)"/>
           <text class="arrlbl" x="295" y="160" text-anchor="middle">② 암호화 요청 (앞단 TLS)</text>
+          <text x="295" y="188" text-anchor="middle" font-size="11" fill="#b45309" font-weight="700">🔐 사설 CA (mitmproxy)</text>
 
           <!-- proxy to addon -->
           <path class="arr" d="M 485 210 L 485 230" marker-end="url(#arrow)"/>
@@ -356,6 +364,7 @@ const steps = [
           <!-- proxy to claude -->
           <path class="arr arr-enc" d="M 560 170 L 790 170" marker-end="url(#arrow-enc)"/>
           <text class="arrlbl" x="675" y="160" text-anchor="middle">④ 마스킹본 재암호화 (뒷단 TLS)</text>
+          <text x="675" y="188" text-anchor="middle" font-size="11" fill="#1e40af" font-weight="700">🔐 공인 CA (DigiCert 등)</text>
 
           <!-- claude back to proxy -->
           <path class="arr arr-enc" d="M 790 190 L 560 190" marker-end="url(#arrow-enc)"/>
@@ -454,9 +463,14 @@ const steps = [
   },
 
   /* 3 */ {
-    title: "8888로 평문 TCP 연결 + CONNECT 터널 + 앞단 TLS handshake",
-    sub: "mitmproxy가 즉석에서 leaf 인증서를 만들어 서명",
+    title: "앞단 TLS — 사설 CA 기반 HTTPS handshake",
+    sub: "mitmproxy가 즉석에서 leaf 인증서를 만들어 사설 CA 개인키로 서명",
     body: `
+      <div class="callout warn">
+        <strong>⚠️ 인증서 분류:</strong> 여기서 브라우저가 받는 leaf cert는
+        <span class="mask-hl">사설 CA(mitmproxy Root)</span>가 발급한 것입니다.
+        공인 CA와 무관하며, 키체인에 <code>trustRoot</code>로 미리 등록해둔 덕분에만 신뢰됩니다.
+      </div>
       <p class="desc">
         브라우저는 <code>127.0.0.1:8888</code>에 <strong>평문 TCP 연결</strong>을 열고,
         프록시 프로토콜에 따라 <code>CONNECT claude.ai:443</code> 요청을 보냅니다.
@@ -506,6 +520,35 @@ const steps = [
       <div class="callout">
         브라우저는 leaf의 issuer(<code>CN=mitmproxy</code>)를 키체인에서 찾고, 거기 저장된
         <strong>CA 공개키</strong>로 서명을 검증합니다. Phase A 5단계에서 <code>trustRoot</code> 플래그로 등록해둔 덕분에 통과.
+      </div>
+
+      <div class="compare">
+        <div class="compare-box before" style="border-color:#fde68a; background:#fffbeb;">
+          <div class="compare-title" style="color:#92400e;">사설 CA (이 프로젝트 — 앞단)</div>
+          <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
+            · 발급자: <strong>CN=mitmproxy</strong> (우리가 만듦)<br>
+            · 파일: <code>~/.mitmproxy/mitmproxy-ca.pem</code><br>
+            · 신뢰 저장소 등록: <strong>사용자가 수동으로</strong><br>
+            · 신뢰 범위: 이 PC에서만<br>
+            · 발급 심사: 없음
+          </div>
+        </div>
+        <div class="arrow-glyph">vs</div>
+        <div class="compare-box after" style="border-color:#bfdbfe; background:#eff6ff;">
+          <div class="compare-title" style="color:#1e40af;">공인 CA (뒷단에서 사용)</div>
+          <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
+            · 발급자: <strong>CN=DigiCert Global G2</strong> 등<br>
+            · 위치: OS 시스템 Root CA 저장소<br>
+            · 신뢰 저장소 등록: <strong>OS 기본 내장</strong><br>
+            · 신뢰 범위: 전 세계<br>
+            · 발급 심사: 도메인 소유 검증 등
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>둘 다 HTTPS로 동작한다는 점은 동일:</strong> AES-GCM, ECDHE 등 TLS 암호 알고리즘 세기는 같습니다.
+        "사설"이라는 건 취약하다는 뜻이 아니라 <strong>신뢰 범위가 이 PC 안으로 한정</strong>된다는 의미일 뿐입니다.
       </div>
     `
   },
@@ -697,9 +740,14 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
   },
 
   /* 8 */ {
-    title: "mitmdump가 뒷단 TLS 세션을 열어 진짜 claude.ai로 재전송",
-    sub: "시스템 공인 Root CA로 진짜 cert 검증 — 여긴 정상 HTTPS",
+    title: "뒷단 TLS — 공인 CA 기반 HTTPS로 진짜 claude.ai에 재전송",
+    sub: "claude.ai의 진짜 공인 인증서를 OS 기본 내장 Root CA로 검증",
     body: `
+      <div class="callout ok">
+        <strong>✓ 인증서 분류:</strong> 여기서 mitmdump가 받는 cert는
+        <span class="mask-hl">공인 CA(DigiCert, Let's Encrypt 등)</span>가 발급한 진짜 claude.ai 인증서입니다.
+        OS에 기본 내장된 공인 Root CA 저장소로 검증 — <strong>앞단과는 완전히 다른 CA 체계</strong>.
+      </div>
       <p class="desc">
         mitmdump는 이제 <strong>일반 HTTPS 클라이언트</strong>가 되어 진짜 <code>claude.ai:443</code>로 새로운 TLS 세션을 엽니다.
         이 세션은 앞단과 <strong>완전히 독립</strong>이며, 세션키도 별개(B).
@@ -731,6 +779,36 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
       <div class="callout ok">
         <strong>claude.ai 관점:</strong> 요청은 평범한 HTTPS 클라이언트가 보낸 것처럼 보입니다. 바디에 마스킹된 문자열만 들어있으니
         원본 PII는 서버 로그·LLM 컨텍스트 어디에도 남지 않습니다.
+      </div>
+
+      <div class="compare">
+        <div class="compare-box before" style="border-color:#fde68a; background:#fffbeb;">
+          <div class="compare-title" style="color:#92400e;">앞단 — 사설 CA</div>
+          <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
+            브라우저 ↔ mitmdump<br>
+            leaf: <code>issuer=mitmproxy</code><br>
+            검증 저장소: 키체인 (수동 등록)<br>
+            세션키: <strong>A</strong><br>
+            ⚠️ 이 PC에서만 유효
+          </div>
+        </div>
+        <div class="arrow-glyph">+</div>
+        <div class="compare-box after" style="border-color:#bfdbfe; background:#eff6ff;">
+          <div class="compare-title" style="color:#1e40af;">뒷단 — 공인 CA</div>
+          <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
+            mitmdump ↔ claude.ai<br>
+            leaf: <code>issuer=DigiCert Global G2</code><br>
+            검증 저장소: 시스템 공인 Root CA<br>
+            세션키: <strong>B</strong><br>
+            ✓ 전 세계 공통
+          </div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <strong>핵심:</strong> mitmdump는 <strong>두 CA 체계와 두 세션키를 동시에 관리</strong>합니다.
+        앞단에선 "서버 역할"로 사설 cert를 제시하고, 뒷단에선 "클라이언트 역할"로 공인 cert를 검증.
+        이 이중 역할이 바로 MITM 프록시가 중간에서 평문을 볼 수 있는 구조적 이유입니다.
       </div>
     `
   },
