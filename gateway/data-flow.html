@@ -332,10 +332,10 @@ const steps = [
         브라우저는 자기가 claude.ai와 통신한다고 믿지만, 실제로는 <code>mitmproxy</code> 하고만 대화하고 있습니다.
       </p>
       <div class="callout">
-        <strong>앞단·뒷단 둘 다 HTTPS, 단 인증서 출신이 다름:</strong>
+        <strong>브라우저 쪽·claude.ai 쪽 둘 다 HTTPS, 단 인증서 출신이 다름:</strong>
         <ul>
-          <li><strong>앞단</strong> (브라우저 ↔ mitmdump): <span class="mask-hl">사설 CA</span> 기반 HTTPS — 우리가 만든 <code>mitmproxy</code> Root CA 발급 인증서</li>
-          <li><strong>뒷단</strong> (mitmdump ↔ claude.ai): <span class="mask-hl">공인 CA</span> 기반 HTTPS — DigiCert 등이 발급한 진짜 claude.ai cert</li>
+          <li><strong>브라우저 쪽</strong> (브라우저 ↔ mitmdump): <span class="mask-hl">사설 CA</span> 기반 HTTPS — 우리가 만든 <code>mitmproxy</code> Root CA 발급 인증서</li>
+          <li><strong>claude.ai 쪽</strong> (mitmdump ↔ claude.ai): <span class="mask-hl">공인 CA</span> 기반 HTTPS — DigiCert 등이 발급한 진짜 claude.ai 인증서</li>
         </ul>
       </div>
       <div class="diagram">
@@ -363,7 +363,7 @@ const steps = [
 
           <!-- proxy to claude -->
           <path class="arr arr-enc" d="M 560 170 L 790 170" marker-end="url(#arrow-enc)"/>
-          <text class="arrlbl" x="675" y="160" text-anchor="middle">④ 마스킹본 재암호화 (뒷단 TLS)</text>
+          <text class="arrlbl" x="675" y="160" text-anchor="middle">④ 마스킹본 재암호화 (→ claude.ai)</text>
           <text x="675" y="188" text-anchor="middle" font-size="11" fill="#1e40af" font-weight="700">🔐 공인 CA (DigiCert 등)</text>
 
           <!-- claude back to proxy -->
@@ -375,12 +375,12 @@ const steps = [
           <text class="arrlbl" x="295" y="210" text-anchor="middle">⑥ 응답 재암호화</text>
 
           <text class="note-text" x="30" y="320">
-            ━━ 평문 TCP ·  - - - 암호화 TLS (앞단: 인증서, 뒷단: 진짜 cert)
+            ━━ 평문 TCP ·  - - - 암호화 TLS (브라우저 쪽: 사설 인증서, claude.ai 쪽: 진짜 공인 인증서)
           </text>
         </svg>
       </div>
       <p class="desc">
-        <strong>핵심 포인트:</strong> 앞단 TLS와 뒷단 TLS는 <strong>완전히 독립된 두 세션</strong>입니다.
+        <strong>핵심 포인트:</strong> 브라우저 쪽 TLS와 claude.ai 쪽 TLS는 <strong>완전히 독립된 두 세션</strong>입니다.
         mitmproxy만 두 세션의 키를 모두 쥐고 있어 중간에서 평문을 읽고 변조할 수 있습니다.
       </p>
 
@@ -573,9 +573,9 @@ const steps = [
       </div>
 
       <div class="callout ok">
-        <strong>이 흐름은 뒷단에서도 똑같이 일어납니다.</strong>
+        <strong>이 흐름은 claude.ai 쪽에서도 똑같이 일어납니다.</strong>
         차이는 등장인물만 바뀌는 것:
-        <br>· 뒷단 Root CA = DigiCert · Let's Encrypt 등 <strong>공인 CA</strong>
+        <br>· claude.ai 쪽 Root CA = DigiCert · Let's Encrypt 등 <strong>공인 CA</strong>
         <br>· 검증 주체 = <strong>mitmdump</strong> (브라우저 대신)
         <br>· 공개키 저장소 = 시스템 Root CA 저장소 (OS 기본 내장, 수동 등록 불필요)
       </div>
@@ -731,7 +731,7 @@ const steps = [
         </div>
         <div class="arrow-glyph">vs</div>
         <div class="compare-box after" style="border-color:#bfdbfe; background:#eff6ff;">
-          <div class="compare-title" style="color:#1e40af;">공인 CA (뒷단에서 사용)</div>
+          <div class="compare-title" style="color:#1e40af;">공인 CA (claude.ai 구간에서 사용)</div>
           <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
             · 발급자: <strong>CN=DigiCert Global G2</strong> 등<br>
             · 위치: OS 시스템 Root CA 저장소<br>
@@ -892,7 +892,7 @@ PATTERN_MASKS = (
       <p class="desc">
         <code>flow.request.set_content(masked_body)</code>가 실행되면
         mitmdump 내부의 요청 객체가 마스킹본으로 <strong>덮어써진 상태</strong>가 됩니다.
-        mitmdump는 이제 "새로운 요청이 들어온 것처럼" 이 바디를 뒷단으로 내보낼 준비를 합니다.
+        mitmdump는 이제 "새로운 요청이 들어온 것처럼" 이 바디를 claude.ai로 내보낼 준비를 합니다.
       </p>
       <pre class="code"><span class="cmt"># gateway/addon.py:88-97</span>
 original_body = req.raw_content <span class="kw">or</span> <span class="str">b""</span>
@@ -936,7 +936,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
   },
 
   /* 8 */ {
-    title: "뒷단 TLS — 공인 CA 기반 HTTPS로 진짜 claude.ai에 재전송",
+    title: "mitmdump가 진짜 claude.ai로 재전송 (공인 CA 기반 HTTPS)",
     sub: "claude.ai의 진짜 공인 인증서를 OS 기본 내장 Root CA로 검증",
     body: `
       <div class="callout ok">
@@ -954,7 +954,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
           ${actor(30, 100, 170, 80, 'act-proxy', 'mitmdump', 'HTTPS 클라이언트 역할')}
           ${actor(690, 100, 180, 80, 'act-claude', 'claude.ai', '진짜 공인 HTTPS 서버')}
           <rect x="240" y="70" width="400" height="140" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-dasharray="4 3"/>
-          <text x="440" y="95" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">뒷단 TLS 세션 (공용 인터넷)</text>
+          <text x="440" y="95" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">mitmdump ↔ claude.ai TLS 세션 (공용 인터넷)</text>
           <text x="440" y="120" text-anchor="middle" font-size="12" font-family="SF Mono" fill="#0f172a">🔒 세션키 B로 암호화</text>
           <text x="440" y="143" text-anchor="middle" font-size="11" fill="#64748b">claude.ai의 진짜 cert → 시스템 Root CA로 검증</text>
           <text x="440" y="165" text-anchor="middle" font-size="12" fill="#059669" font-weight="700">마스킹된 바디가 전송됨</text>
@@ -990,7 +990,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
         </div>
         <div class="arrow-glyph">+</div>
         <div class="compare-box after" style="border-color:#bfdbfe; background:#eff6ff;">
-          <div class="compare-title" style="color:#1e40af;">뒷단 — 공인 CA</div>
+          <div class="compare-title" style="color:#1e40af;">claude.ai 쪽 — 공인 CA</div>
           <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
             mitmdump ↔ claude.ai<br>
             인증서: <code>issuer=DigiCert Global G2</code><br>
@@ -1003,7 +1003,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
 
       <div class="callout warn">
         <strong>핵심:</strong> mitmdump는 <strong>두 CA 체계와 두 세션키를 동시에 관리</strong>합니다.
-        앞단에선 "서버 역할"로 사설 cert를 제시하고, 뒷단에선 "클라이언트 역할"로 공인 cert를 검증.
+        브라우저 쪽에선 "서버 역할"로 사설 cert를 제시하고, claude.ai 쪽에선 "클라이언트 역할"로 공인 cert를 검증.
         이 이중 역할이 바로 MITM 프록시가 중간에서 평문을 볼 수 있는 구조적 이유입니다.
       </div>
     `
@@ -1015,7 +1015,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
     body: `
       <p class="desc">
         claude.ai의 LLM은 <strong>마스킹된 입력</strong>만 본 상태로 응답을 생성합니다.
-        응답이 뒷단 TLS로 돌아오면 mitmdump가 세션키 B로 복호화하고,
+        응답이 claude.ai로부터 돌아오면 mitmdump가 세션키 B로 복호화하고,
         <code>LoggingAddon.response(flow)</code>가 호출되어 터미널에 기록합니다.
       </p>
       <pre class="code"><span class="cmt"># gateway/addon.py:112-130</span>
@@ -1037,7 +1037,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
           ${actor(30, 70, 170, 80, 'act-proxy', 'mitmdump', '응답 수신·복호화')}
           ${actor(690, 70, 180, 80, 'act-claude', 'claude.ai', 'LLM 응답 생성')}
           <rect x="240" y="50" width="400" height="120" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-dasharray="4 3"/>
-          <text x="440" y="75" text-anchor="middle" font-size="13" fill="#166534" font-weight="700">뒷단 TLS 응답</text>
+          <text x="440" y="75" text-anchor="middle" font-size="13" fill="#166534" font-weight="700">claude.ai → mitmdump TLS 응답</text>
           <text x="440" y="100" text-anchor="middle" font-size="12" font-family="SF Mono" fill="#0f172a">🔒 → 복호화 → 평문</text>
           <text x="440" y="122" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#166534">"안녕하세요 홍**님, ..."</text>
           <text x="440" y="150" text-anchor="middle" font-size="11" fill="#64748b">addon.response()가 터미널 로그로 출력</text>
