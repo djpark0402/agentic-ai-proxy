@@ -4,7 +4,15 @@ import re
 import sys
 from datetime import datetime, timezone
 
-TARGET_DOMAINS = ("claude.ai", "anthropic.com")
+TARGET_DOMAINS = (
+    "claude.ai",
+    "anthropic.com",
+    "chatgpt.com",
+    "openai.com",
+    "gemini.google.com",
+    "aistudio.google.com",
+    "generativelanguage.googleapis.com",
+)
 
 # 하드코딩된 이름 마스킹 (PoC 증거용)
 #   첫 글자만 남기고 나머지를 * 로 치환
