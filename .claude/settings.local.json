@@ -82,7 +82,18 @@
       "Bash(grep -E '\\(__pycache__|\\\\.pyc$\\)')",
       "Bash(bash -n gateway/run.sh)",
       "Bash(open /Users/dongjunpark/github/agentic-ai-proxy/gateway/sequence.html)",
-      "Bash(/Users/dongjunpark/github/agentic-ai-proxy/gateway/.venv/bin/mitmdump --version)"
+      "Bash(/Users/dongjunpark/github/agentic-ai-proxy/gateway/.venv/bin/mitmdump --version)",
+      "Bash(open *)",
+      "Bash(scutil *)",
+      "Bash(security find-certificate *)",
+      "Bash(security trust-settings-export *)",
+      "Bash(plutil -p /tmp/trust_export.plist)",
+      "Bash(openssl x509 *)",
+      "Bash(networksetup *)",
+      "Bash(route get *)",
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/install-client.sh)",
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/install-client-code.sh)",
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/uninstall-client-code.sh)"
     ]
   }
 }

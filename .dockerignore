@@ -1,0 +1,40 @@
+# Python virtualenv / build
+gateway/.venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+
+# Tests (not needed at runtime)
+gateway/tests/
+
+# Docs & visualizations (not needed at runtime)
+gateway/*.md
+gateway/*.html
+gateway/*.puml
+gateway/*.svg
+CERTIFICATES.md
+README.md
+
+# Git & CI
+.git/
+.github/
+.gitignore
+
+# Local dev settings
+.claude/
+.env
+.env.*
+*.log
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Node (frontend unrelated)
+node_modules/
+
+# Docker artifacts themselves
+docker/
+Dockerfile
+docker-compose.yml
