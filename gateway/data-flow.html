@@ -334,7 +334,7 @@ const steps = [
       <div class="callout">
         <strong>앞단·뒷단 둘 다 HTTPS, 단 인증서 출신이 다름:</strong>
         <ul>
-          <li><strong>앞단</strong> (브라우저 ↔ mitmdump): <span class="mask-hl">사설 CA</span> 기반 HTTPS — 우리가 만든 <code>mitmproxy</code> Root CA 발급 leaf cert</li>
+          <li><strong>앞단</strong> (브라우저 ↔ mitmdump): <span class="mask-hl">사설 CA</span> 기반 HTTPS — 우리가 만든 <code>mitmproxy</code> Root CA 발급 인증서</li>
           <li><strong>뒷단</strong> (mitmdump ↔ claude.ai): <span class="mask-hl">공인 CA</span> 기반 HTTPS — DigiCert 등이 발급한 진짜 claude.ai cert</li>
         </ul>
       </div>
@@ -375,7 +375,7 @@ const steps = [
           <text class="arrlbl" x="295" y="210" text-anchor="middle">⑥ 응답 재암호화</text>
 
           <text class="note-text" x="30" y="320">
-            ━━ 평문 TCP ·  - - - 암호화 TLS (앞단: leaf cert, 뒷단: 진짜 cert)
+            ━━ 평문 TCP ·  - - - 암호화 TLS (앞단: 인증서, 뒷단: 진짜 cert)
           </text>
         </svg>
       </div>
@@ -385,10 +385,70 @@ const steps = [
       </p>
 
       <h3 style="margin-top:32px; font-size:18px; border-bottom:2px solid #e5e7eb; padding-bottom:8px;">
+        🌳 먼저 — "Leaf(말단) 인증서"란?
+      </h3>
+      <p class="desc">
+        PKI(공개키 기반구조)는 인증서를 <strong>나무(tree) 구조</strong>로 관리합니다.
+        뿌리(Root)가 있고, 중간 가지(Intermediate)를 거쳐, 끝에는 <strong>잎(leaf)</strong>이 달립니다.
+        여기서 <strong>leaf = 더 이상 아래로 뻗지 않는 말단 인증서</strong>이며,
+        <strong>실제 서버(claude.ai)에 붙는 인증서</strong>가 바로 이 leaf입니다.
+      </p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 760 340">${defs}
+          <!-- Root -->
+          <ellipse cx="380" cy="50" rx="140" ry="34" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+          <text x="380" y="48" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">🌳 Root CA</text>
+          <text x="380" y="68" text-anchor="middle" font-size="11" fill="#78350f">CN=mitmproxy · 자기 자신이 서명 (self-signed)</text>
+
+          <!-- 서명 arrow -->
+          <path class="arr" d="M 380 85 L 380 115" marker-end="url(#arrow)"/>
+          <text x="410" y="105" font-size="11" fill="#64748b">서명 (sign)</text>
+
+          <!-- Intermediate (optional) -->
+          <ellipse cx="380" cy="145" rx="160" ry="28" fill="#fff7ed" stroke="#fdba74" stroke-width="2" stroke-dasharray="4 3"/>
+          <text x="380" y="143" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">🌿 Intermediate CA (선택적)</text>
+          <text x="380" y="160" text-anchor="middle" font-size="10" fill="#7c2d12">이 프로젝트에선 없음 (Root가 직접 인증서 서명)</text>
+
+          <!-- arrow to leaves -->
+          <path class="arr" d="M 310 170 L 180 215" marker-end="url(#arrow)"/>
+          <path class="arr" d="M 380 175 L 380 215" marker-end="url(#arrow)"/>
+          <path class="arr" d="M 450 170 L 580 215" marker-end="url(#arrow)"/>
+
+          <!-- Leaves -->
+          <rect x="60" y="225" width="240" height="90" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+          <text x="180" y="250" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">🍃 Leaf #1 (말단)</text>
+          <text x="180" y="272" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#0f172a">CN=claude.ai</text>
+          <text x="180" y="290" text-anchor="middle" font-size="10" fill="#64748b">= 실제 서버에 제시되는 인증서</text>
+          <text x="180" y="306" text-anchor="middle" font-size="10" fill="#dc2626" font-weight="700">이 프로젝트가 즉석 발급하는 대상</text>
+
+          <rect x="320" y="225" width="240" height="90" rx="10" fill="#e9d5ff" stroke="#9333ea" stroke-width="2" stroke-dasharray="4 3"/>
+          <text x="440" y="250" text-anchor="middle" font-size="13" font-weight="700" fill="#6b21a8">🍃 Leaf #2 (말단)</text>
+          <text x="440" y="272" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#0f172a">CN=anthropic.com</text>
+          <text x="440" y="290" text-anchor="middle" font-size="10" fill="#64748b">다른 도메인 요청 시</text>
+          <text x="440" y="306" text-anchor="middle" font-size="10" fill="#64748b">mitmproxy가 그때 새로 만듦</text>
+
+          <rect x="580" y="240" width="150" height="60" rx="10" fill="#f3f4f6" stroke="#9ca3af" stroke-dasharray="4 3"/>
+          <text x="655" y="265" text-anchor="middle" font-size="13" font-weight="700" fill="#4b5563">🍃 Leaf #N …</text>
+          <text x="655" y="285" text-anchor="middle" font-size="10" fill="#6b7280">도메인마다 1개씩</text>
+        </svg>
+      </div>
+
+      <div class="callout">
+        <strong>용어 정리:</strong>
+        <ul>
+          <li><strong>Root CA (뿌리)</strong>: 자기 자신이 서명한 최상위 인증서. 이 프로젝트에선 <code>CN=mitmproxy</code>.</li>
+          <li><strong>Intermediate CA (가지)</strong>: Root와 leaf 사이의 중간 계층. 공인 CA에선 흔하지만 이 프로젝트엔 없음.</li>
+          <li><strong>Leaf (잎, 말단 인증서)</strong>: 실제 서버·클라이언트에 붙는 끝단 인증서. 더 이상 다른 인증서를 서명할 권한 없음.</li>
+          <li><strong>신뢰 체인 (chain of trust)</strong>: leaf → (intermediate) → Root 로 거슬러 올라가며 서명을 검증해가는 과정.</li>
+        </ul>
+      </div>
+
+      <h3 style="margin-top:32px; font-size:18px; border-bottom:2px solid #e5e7eb; padding-bottom:8px;">
         🔑 CA 인증서 발급 & 서명 검증 구조
       </h3>
       <p class="desc">
-        앞단 HTTPS가 통하려면 <strong>"브라우저가 leaf 인증서를 신뢰하는 과정"</strong>이 성립해야 합니다.
+        앞단 HTTPS가 통하려면 <strong>"브라우저가 서버 인증서를 신뢰하는 과정"</strong>이 성립해야 합니다.
         이는 <strong>비대칭 키 쌍(개인키·공개키)</strong>으로 이뤄지는 서명·검증 메커니즘이며,
         한 번 이해하면 TLS 전체가 명확해집니다.
       </p>
@@ -432,7 +492,7 @@ const steps = [
             issuer:    CN=<tspan fill="#dc2626" font-weight="700">mitmproxy</tspan>
           </text>
           <text x="75" y="327" font-size="11" font-family="SF Mono, Menlo, monospace" fill="#0f172a">
-            public_key: (leaf 자체의 공개키)
+            public_key: (이 인증서의 공개키)
           </text>
           <text x="75" y="344" font-size="11" font-family="SF Mono, Menlo, monospace" fill="#dc2626" font-weight="700">
             signature: CA 개인키로 찍음 ✍️
@@ -444,7 +504,7 @@ const steps = [
             브라우저 검증 과정
           </text>
           <text x="720" y="68" text-anchor="middle" font-size="11" fill="#1e3a8a">
-            (키체인의 CA 공개키로 leaf 서명을 복호화)
+            (키체인의 CA 공개키로 서버 인증서 서명을 복호화)
           </text>
 
           <!-- 키체인 박스 -->
@@ -456,7 +516,7 @@ const steps = [
           <!-- Leaf 도착 -->
           <rect x="730" y="90" width="180" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
           <text x="820" y="113" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">📄 handshake로 받은</text>
-          <text x="820" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">leaf cert</text>
+          <text x="820" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">서버 인증서</text>
           <text x="820" y="150" text-anchor="middle" font-size="11" fill="#64748b">(서명이 들어있음)</text>
 
           <!-- 검증 플로우 -->
@@ -465,10 +525,10 @@ const steps = [
 
           <rect x="530" y="210" width="380" height="70" rx="8" fill="#fff" stroke="#059669"/>
           <text x="720" y="235" text-anchor="middle" font-size="12" font-weight="700" fill="#059669">
-            ② 서명 검증: CA_공개키로 leaf.signature 복호
+            ② 서명 검증: CA_공개키로 인증서.signature 복호
           </text>
           <text x="720" y="256" text-anchor="middle" font-size="11" fill="#374151">
-            → 복호 결과 = leaf 본문 해시?
+            → 복호 결과 = 인증서 본문 해시?
           </text>
           <text x="720" y="272" text-anchor="middle" font-size="11" fill="#374151">
             YES → 진짜 mitmproxy CA가 서명한 것임이 확인됨
@@ -484,10 +544,10 @@ const steps = [
             CA가 trustRoot로 등록되어 있고,
           </text>
           <text x="720" y="368" text-anchor="middle" font-size="11" fill="#166534">
-            leaf 서명이 그 CA 공개키로 검증됐으므로
+            서버 인증서 서명이 그 CA 공개키로 검증됐으므로
           </text>
           <text x="720" y="385" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">
-            "이 leaf는 진짜 claude.ai" 로 간주
+            "이 인증서는 진짜 claude.ai" 로 간주
           </text>
 
           <!-- leaf 전달 화살표 -->
@@ -507,7 +567,7 @@ const steps = [
 
       <div class="callout warn">
         <strong>왜 공개 cert만 키체인에 등록했나:</strong>
-        개인키까지 키체인에 넣으면 이 PC의 누구나 mitmproxy 명의로 leaf를 **발급**할 수 있게 됨 → 치명적 PKI 사고.
+        개인키까지 키체인에 넣으면 이 PC의 누구나 mitmproxy 명의로 인증서를 **발급**할 수 있게 됨 → 치명적 PKI 사고.
         공개 cert만 등록하면 <strong>검증(verification)은 가능하되 서명(signing)은 불가능</strong>.
         <code>mitmproxy-ca-cert.pem</code>(공개부)만 등록하고 <code>mitmproxy-ca.pem</code>(개인키 포함)은 절대 등록하지 않는 이유입니다.
       </div>
@@ -600,10 +660,10 @@ const steps = [
 
   /* 3 */ {
     title: "앞단 TLS — 사설 CA 기반 HTTPS handshake",
-    sub: "mitmproxy가 즉석에서 leaf 인증서를 만들어 사설 CA 개인키로 서명",
+    sub: "mitmproxy가 즉석에서 인증서를 만들어 사설 CA 개인키로 서명",
     body: `
       <div class="callout warn">
-        <strong>⚠️ 인증서 분류:</strong> 여기서 브라우저가 받는 leaf cert는
+        <strong>⚠️ 인증서 분류:</strong> 여기서 브라우저가 받는 인증서는
         <span class="mask-hl">사설 CA(mitmproxy Root)</span>가 발급한 것입니다.
         공인 CA와 무관하며, 키체인에 <code>trustRoot</code>로 미리 등록해둔 덕분에만 신뢰됩니다.
       </div>
@@ -621,7 +681,7 @@ const steps = [
 
 <span class="cmt">── 이 시점부터 같은 TCP 위에서 TLS 시작 ──</span>
 <span class="fn">ClientHello</span> (SNI=claude.ai) ────▶
-                               ◀──── <span class="fn">Certificate</span> (leaf: CN=claude.ai,
+                               ◀──── <span class="fn">Certificate</span> (CN=claude.ai,
                                          <span class="mask">issuer=CN=mitmproxy</span>,
                                          <span class="mask">서명 = mitmproxy CA 개인키</span>)</pre>
       <div class="diagram">
@@ -630,8 +690,8 @@ const steps = [
           ${actor(370, 60, 160, 80, 'act-proxy', 'mitmdump', ':8888')}
           <rect x="600" y="30" width="260" height="260" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="4 3"/>
           <text x="730" y="55" text-anchor="middle" font-size="12" fill="#9a3412" font-weight="700">mitmproxy가 즉석 생성</text>
-          <text x="730" y="85" text-anchor="middle" font-size="13" fill="#0f172a">🔑 leaf 개인키/공개키 쌍</text>
-          <text x="730" y="115" text-anchor="middle" font-size="13" fill="#0f172a">📄 leaf 인증서</text>
+          <text x="730" y="85" text-anchor="middle" font-size="13" fill="#0f172a">🔑 인증서의 개인키/공개키 쌍</text>
+          <text x="730" y="115" text-anchor="middle" font-size="13" fill="#0f172a">📄 인증서</text>
           <text x="730" y="138" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#64748b">CN=claude.ai</text>
           <text x="730" y="156" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#64748b">SAN=[claude.ai]</text>
           <text x="730" y="174" text-anchor="middle" font-size="11" font-family="SF Mono" fill="#64748b">issuer=mitmproxy</text>
@@ -642,7 +702,7 @@ const steps = [
           <text class="arrlbl" x="285" y="82" text-anchor="middle">CONNECT (평문)</text>
 
           <path class="arr arr-enc" d="M 370 120 L 200 120" marker-end="url(#arrow-enc)"/>
-          <text class="arrlbl" x="285" y="140" text-anchor="middle">leaf cert 제시 (TLS)</text>
+          <text class="arrlbl" x="285" y="140" text-anchor="middle">인증서 제시 (TLS)</text>
 
           <path class="arr" d="M 450 140 L 620 140" marker-end="url(#arrow)"/>
           <text class="arrlbl" x="535" y="160" text-anchor="middle">즉석 발급</text>
@@ -654,7 +714,7 @@ const steps = [
         </svg>
       </div>
       <div class="callout">
-        브라우저는 leaf의 issuer(<code>CN=mitmproxy</code>)를 키체인에서 찾고, 거기 저장된
+        브라우저는 인증서의 issuer(<code>CN=mitmproxy</code>)를 키체인에서 찾고, 거기 저장된
         <strong>CA 공개키</strong>로 서명을 검증합니다. Phase A 5단계에서 <code>trustRoot</code> 플래그로 등록해둔 덕분에 통과.
       </div>
 
@@ -922,7 +982,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
           <div class="compare-title" style="color:#92400e;">앞단 — 사설 CA</div>
           <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
             브라우저 ↔ mitmdump<br>
-            leaf: <code>issuer=mitmproxy</code><br>
+            인증서: <code>issuer=mitmproxy</code><br>
             검증 저장소: 키체인 (수동 등록)<br>
             세션키: <strong>A</strong><br>
             ⚠️ 이 PC에서만 유효
@@ -933,7 +993,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
           <div class="compare-title" style="color:#1e40af;">뒷단 — 공인 CA</div>
           <div style="font-family:-apple-system,sans-serif; font-size:13px; line-height:1.7;">
             mitmdump ↔ claude.ai<br>
-            leaf: <code>issuer=DigiCert Global G2</code><br>
+            인증서: <code>issuer=DigiCert Global G2</code><br>
             검증 저장소: 시스템 공인 Root CA<br>
             세션키: <strong>B</strong><br>
             ✓ 전 세계 공통
