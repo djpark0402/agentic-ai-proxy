@@ -24,6 +24,6 @@ RUN mkdir -p /home/gateway/.mitmproxy \
 USER gateway
 ENV HOME=/home/gateway
 
-EXPOSE 54079 54080
+EXPOSE 54079 54078
 
 CMD ["mitmdump", "-p", "54079", "-s", "gateway/addon.py"]

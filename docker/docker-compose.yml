@@ -33,14 +33,14 @@ services:
       mitmdump:
         condition: service_started
     ports:
-      - "54080:54080"
+      - "54078:54078"
     environment:
-      PAC_PORT: "54080"
+      PAC_PORT: "54078"
       PROXY_ENDPOINT: "10.47.18.79:54079"
     command: python -m gateway.pac_server
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "nc", "-z", "localhost", "54080"]
+      test: ["CMD", "nc", "-z", "localhost", "54078"]
       interval: 30s
       timeout: 5s
       retries: 3
