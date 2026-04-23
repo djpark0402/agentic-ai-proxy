@@ -3,7 +3,12 @@
 function FindProxyForURL(url, host) {
     var h = host.toLowerCase();
     if (h === "claude.ai" || dnsDomainIs(h, ".claude.ai") ||
-        h === "anthropic.com" || dnsDomainIs(h, ".anthropic.com")) {
+        h === "anthropic.com" || dnsDomainIs(h, ".anthropic.com") ||
+        h === "chatgpt.com" || dnsDomainIs(h, ".chatgpt.com") ||
+        h === "openai.com" || dnsDomainIs(h, ".openai.com") ||
+        h === "gemini.google.com" ||
+        h === "aistudio.google.com" ||
+        h === "generativelanguage.googleapis.com") {
         return "PROXY __PROXY_ENDPOINT__";
     }
     return "DIRECT";
