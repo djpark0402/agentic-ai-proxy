@@ -90,7 +90,8 @@
       "Bash(plutil -p /tmp/trust_export.plist)",
       "Bash(openssl x509 *)",
       "Bash(networksetup *)",
-      "Bash(route get *)"
+      "Bash(route get *)",
+      "Bash(bash -n /Users/dongjunpark/github/agentic-ai-proxy/docker/install-client.sh)"
     ]
   }
 }

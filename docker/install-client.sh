@@ -12,9 +12,26 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-CA_CERT_PATH="${1:-$REPO_ROOT/mitmproxy-ca-cert.pem}"
+# CA 경로 탐색 순서:
+#   ① 명령 인자로 받은 경로
+#   ② 스크립트와 같은 폴더
+#   ③ 스크립트의 상위 폴더 (repo 루트 배치용)
+find_ca_cert() {
+  if [[ -n "${1:-}" ]]; then
+    echo "$1"; return
+  fi
+  for candidate in \
+      "$SCRIPT_DIR/mitmproxy-ca-cert.pem" \
+      "$SCRIPT_DIR/../mitmproxy-ca-cert.pem"; do
+    if [[ -f "$candidate" ]]; then
+      echo "$candidate"; return
+    fi
+  done
+  echo "$SCRIPT_DIR/mitmproxy-ca-cert.pem"   # 없을 때 기본값 (에러 메시지용)
+}
+
+CA_CERT_PATH="$(find_ca_cert "${1:-}")"
 PAC_URL="${2:-http://10.47.18.79:54078/proxy.pac}"
 
 # ------ 1. CA 파일 존재 확인 -------------------------------------------------
