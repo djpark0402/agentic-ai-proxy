@@ -1,0 +1,52 @@
+services:
+  mitmdump:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: agentic-ai-gateway:latest
+    container_name: gateway-mitmdump
+    ports:
+      - "54079:54079"
+    volumes:
+      - mitmproxy-ca:/home/gateway/.mitmproxy
+    command: >
+      mitmdump
+      -p 54079
+      -s gateway/addon.py
+      --set block_global=false
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "54079"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+  pac-server:
+    image: agentic-ai-gateway:latest
+    container_name: gateway-pac
+    depends_on:
+      mitmdump:
+        condition: service_started
+    ports:
+      - "54080:54080"
+    environment:
+      PAC_PORT: "54080"
+      PROXY_ENDPOINT: "10.47.18.87:54079"
+    command: python -m gateway.pac_server
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "54080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  mitmproxy-ca:
+    # 처음 mitmdump 가동 시 ~/.mitmproxy/ 안에 Root CA 자동 생성.
+    # 이 볼륨이 살아있는 한 동일 CA 가 재사용되어 직원 기기의 신뢰가 유지됨.
+    # 유실되면 CA 재생성 → 전 직원 재배포 필요.
