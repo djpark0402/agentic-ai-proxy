@@ -327,9 +327,11 @@ const steps = [
     sub: "브라우저 → mitmproxy → claude.ai, 그리고 그 되돌아오는 여정",
     body: `
       <p class="desc">
-        Guardrail Gateway는 <strong>브라우저와 claude.ai 사이에 mitmdump(:8888)를 끼워 넣어</strong>
+        Guardrail Gateway는 <strong>브라우저와 claude.ai 사이에 별도 운영서버에서 동작하는 mitmdump를 끼워 넣어</strong>
         HTTPS 트래픽을 복호화·마스킹·재암호화하는 구조입니다.
-        브라우저는 자기가 claude.ai와 통신한다고 믿지만, 실제로는 <code>mitmproxy</code> 하고만 대화하고 있습니다.
+        mitmdump는 <strong>브라우저 PC와 물리적으로 분리된 운영서버 머신</strong>에 배치되어 있고,
+        브라우저 PC는 PAC를 통해 자기 트래픽을 사내망 너머의 그 운영서버로 라우팅합니다.
+        브라우저는 자기가 claude.ai와 통신한다고 믿지만, 실제로는 운영서버의 <code>mitmproxy</code> 하고만 대화하고 있습니다.
       </p>
       <div class="callout">
         <strong>브라우저 쪽·claude.ai 쪽 둘 다 HTTPS, 단 인증서 출신이 다름:</strong>
@@ -342,7 +344,7 @@ const steps = [
         <svg viewBox="0 0 960 340">${defs}
           ${actor(30, 130, 150, 80, 'act-browser', '브라우저', 'Chrome / Safari')}
           ${actor(250, 30, 140, 60, 'act-pac', 'PAC 서버', 'localhost:8889')}
-          ${actor(410, 130, 150, 80, 'act-proxy', 'mitmdump', '127.0.0.1:8888')}
+          ${actor(410, 130, 150, 80, 'act-proxy', 'mitmdump', '운영서버 (별도 PC)')}
           <rect class="act act-addon" x="410" y="230" width="150" height="60" rx="8"/>
           <text class="actlabel" x="485" y="256" text-anchor="middle">addon.py</text>
           <text class="actsub" x="485" y="273" text-anchor="middle">PII 마스킹 / 로깅</text>
@@ -687,7 +689,7 @@ const steps = [
       <div class="diagram">
         <svg viewBox="0 0 900 320">${defs}
           ${actor(40, 60, 160, 80, 'act-browser', '브라우저', '')}
-          ${actor(370, 60, 160, 80, 'act-proxy', 'mitmdump', ':8888')}
+          ${actor(370, 60, 160, 80, 'act-proxy', 'mitmdump', '운영서버')}
           <rect x="600" y="30" width="260" height="260" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="4 3"/>
           <text x="730" y="55" text-anchor="middle" font-size="12" fill="#9a3412" font-weight="700">mitmproxy가 즉석 생성</text>
           <text x="730" y="85" text-anchor="middle" font-size="13" fill="#0f172a">🔑 인증서의 개인키/공개키 쌍</text>
@@ -773,12 +775,12 @@ const steps = [
       <div class="diagram">
         <svg viewBox="0 0 900 240">${defs}
           ${actor(40, 80, 170, 80, 'act-browser', '브라우저', '세션키 A 보유')}
-          ${actor(690, 80, 170, 80, 'act-proxy', 'mitmdump', '세션키 A 보유')}
+          ${actor(690, 80, 170, 80, 'act-proxy', 'mitmdump', '운영서버 · 세션키 A')}
           <rect x="260" y="60" width="400" height="120" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-dasharray="4 3"/>
-          <text x="460" y="90" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">앞단 TLS 세션 (loopback)</text>
+          <text x="460" y="90" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">앞단 TLS 세션 (브라우저 PC ↔ 운영서버)</text>
           <text x="460" y="115" text-anchor="middle" font-size="12" font-family="SF Mono" fill="#0f172a">🔒 AES-GCM 암호화된 POST</text>
           <text x="460" y="135" text-anchor="middle" font-size="11" fill="#64748b">payload = encrypt(원본 프롬프트, 세션키 A)</text>
-          <text x="460" y="160" text-anchor="middle" font-size="11" fill="#059669" font-weight="700">127.0.0.1 → 패킷이 NIC를 나가지 않음</text>
+          <text x="460" y="160" text-anchor="middle" font-size="11" fill="#059669" font-weight="700">사내망 위 TLS 터널 (사설 CA 기반)</text>
           <path class="arr arr-enc" d="M 215 120 L 255 120" marker-end="url(#arrow-enc)"/>
           <path class="arr arr-enc" d="M 660 120 L 688 120" marker-end="url(#arrow-enc)"/>
         </svg>
@@ -817,7 +819,7 @@ flow.request.raw_content = <span class="str">b'{"message": "내 이름은 <span 
         <span class="cmt"># ↑ 다음 스텝에서 상세히</span></pre>
       <div class="diagram">
         <svg viewBox="0 0 760 220">${defs}
-          ${actor(40, 60, 170, 100, 'act-proxy', 'mitmdump', '앞단 TLS 종단')}
+          ${actor(40, 60, 170, 100, 'act-proxy', 'mitmdump', '운영서버 · 앞단 TLS 종단')}
           <rect x="280" y="40" width="180" height="140" rx="8" fill="#fff" stroke="#e2e8f0"/>
           <text x="370" y="66" text-anchor="middle" font-size="12" fill="#64748b" font-weight="600">🔓 복호화</text>
           <text x="370" y="95" text-anchor="middle" font-size="24">🔒 → 📄</text>
@@ -951,7 +953,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
       </p>
       <div class="diagram">
         <svg viewBox="0 0 900 280">${defs}
-          ${actor(30, 100, 170, 80, 'act-proxy', 'mitmdump', 'HTTPS 클라이언트 역할')}
+          ${actor(30, 100, 170, 80, 'act-proxy', 'mitmdump', '운영서버 · HTTPS 클라이언트')}
           ${actor(690, 100, 180, 80, 'act-claude', 'claude.ai', '진짜 공인 HTTPS 서버')}
           <rect x="240" y="70" width="400" height="140" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-dasharray="4 3"/>
           <text x="440" y="95" text-anchor="middle" font-size="13" fill="#1e40af" font-weight="700">mitmdump ↔ claude.ai TLS 세션 (공용 인터넷)</text>
@@ -1034,7 +1036,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
 """</span>)</pre>
       <div class="diagram">
         <svg viewBox="0 0 900 220">${defs}
-          ${actor(30, 70, 170, 80, 'act-proxy', 'mitmdump', '응답 수신·복호화')}
+          ${actor(30, 70, 170, 80, 'act-proxy', 'mitmdump', '운영서버 · 응답 수신')}
           ${actor(690, 70, 180, 80, 'act-claude', 'claude.ai', 'LLM 응답 생성')}
           <rect x="240" y="50" width="400" height="120" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-dasharray="4 3"/>
           <text x="440" y="75" text-anchor="middle" font-size="13" fill="#166534" font-weight="700">claude.ai → mitmdump TLS 응답</text>
@@ -1064,7 +1066,7 @@ masked_body, matched = <span class="fn">apply_masking</span>(original_body)
       <div class="diagram">
         <svg viewBox="0 0 900 300">${defs}
           ${actor(40, 110, 170, 80, 'act-browser', '브라우저', '렌더링')}
-          ${actor(370, 110, 170, 80, 'act-proxy', 'mitmdump', '재암호화')}
+          ${actor(370, 110, 170, 80, 'act-proxy', 'mitmdump', '운영서버 · 재암호화')}
           ${actor(700, 110, 170, 80, 'act-claude', 'claude.ai', '')}
 
           <path class="arr arr-enc" d="M 700 150 L 540 150" marker-end="url(#arrow-enc)"/>
